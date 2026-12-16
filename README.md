@@ -1,9 +1,9 @@
 # aiohttp-docs
 
-Auto-generate [OpenAPI 3.1](https://spec.openapis.org/oas/v3.1.2) specification and
-[Swagger UI](https://swagger.io/tools/swagger-ui/) documentation for
+Auto-generate [OpenAPI 3.2](https://spec.openapis.org/oas/v3.2.0) specification and
+[Swagger UI](https://swagger.io/open-source/swagger-ui/) documentation for
 [aiohttp](https://docs.aiohttp.org/) web servers.  
-Swagger version: <!-- SWAGGER_UI_VERSION_START -->[v5.31.2](https://github.com/swagger-api/swagger-ui/releases/tag/v5.31.2)<!-- SWAGGER_UI_VERSION_END -->
+Swagger version: <!-- SWAGGER_UI_VERSION_START -->[v5.36.0](https://github.com/swagger-api/swagger-ui/releases/tag/v5.36.0)<!-- SWAGGER_UI_VERSION_END -->
 
 Annotate your route handlers with the `@docs()` decorator and call `setup_docs()` once at startup — the library
 builds the full spec and serves both the JSON endpoint and the interactive Swagger UI.
@@ -35,40 +35,42 @@ class UserResponse(BaseModel):
 
 
 @docs(
-    tags=['Users'],
-    summary='Get current user',
+    tags=["Users"],
+    summary="Get current user",
     response_models={HTTPStatus.OK: UserResponse},
 )
 async def users_me(_: web.Request) -> web.Response:
     """Return the current user."""
-    return web.json_response({'id': 1, 'name': 'John'})
+    return web.json_response({"id": 1, "name": "John"})
 
 
 def main() -> None:
     app = web.Application()
-    app.router.add_get('/users/me', users_me, allow_head=False)
+    app.router.add_get("/users/me", users_me, allow_head=False)
 
     setup_docs(
         app,
         info=Info(
-            title='My API',
-            version='0.1.0',
+            title="My API",
+            version="0.1.0",
         ),
-        spec_url_path='/api/openapi.json',  # URL to for OpenAPI Specification
-        swagger_url_path='/api/doc',  # URL for Swagger
+        spec_url_path="/api/openapi.json",  # URL for OpenAPI Specification
+        swagger_url_path="/api/docs",  # URL for Swagger
     )
 
     web.run_app(app)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()
 ```
 
-After starting the server, open `http://localhost:8080/api/doc` to see the Swagger UI.
+After starting the server, open `http://localhost:8080/api/docs` to see the Swagger UI.
 
 
 ## Examples
+
+More runnable examples are in [examples](examples/README.md).
 
 
 ### Request body and response models
@@ -76,6 +78,10 @@ After starting the server, open `http://localhost:8080/api/doc` to see the Swagg
 Use `body_model` to describe the JSON request body.
 Use `response_models` to document possible responses — keys are HTTP status codes (as `int` or `HTTPStatus`),
 values are Pydantic models or `Response(model=..., description=...)` dicts.
+
+Request models are described as Pydantic validates them, and response models as Pydantic serializes them (with computed
+fields and serialization aliases). If these schemas differ for one model, it appears in the specification twice:
+as `Model-Input` and `Model-Output`.
 
 ```python
 from http import HTTPStatus
@@ -102,11 +108,11 @@ class ErrorResponse(BaseModel):
 
 
 @docs(
-    tags=['Users'],
-    summary='Create a new user',
+    tags=["Users"],
+    summary="Create a new user",
     body_model=CreateUserRequest,
     response_models={
-        HTTPStatus.CREATED: Response(model=CreateUserResponse, description='User created'),
+        HTTPStatus.CREATED: Response(model=CreateUserResponse, description="User created"),
         HTTPStatus.BAD_REQUEST: ErrorResponse,
     },
 )
@@ -114,19 +120,19 @@ async def users_create(request: web.Request) -> web.Response:
     try:
         body = CreateUserRequest.model_validate_json(await request.content.read())
     except ValidationError as e:
-        return web.json_response({'error_message': str(e)}, status=HTTPStatus.BAD_REQUEST)
+        return web.json_response({"error_message": str(e)}, status=HTTPStatus.BAD_REQUEST)
 
-    return web.json_response({'id': 1, 'name': body.name}, status=201)
+    return web.json_response({"id": 1, "name": body.name}, status=201)
 
 
 def main() -> None:
     app = web.Application()
-    app.router.add_post('/users', users_create)
-    setup_docs(app, info=Info(title='My API', version='0.1.0'))
+    app.router.add_post("/users", users_create)
+    setup_docs(app, info=Info(title="My API", version="0.1.0"))
     web.run_app(app)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()
 ```
 
@@ -153,8 +159,9 @@ class UserOrdersInfo(BaseModel):
     user_id: int
     orders_count: int
     total_amount: Decimal
-    date_from: date = Field(alias='from')
-    date_to: date = Field(alias='to')
+    date_from: date = Field(alias="from")
+    date_to: date = Field(alias="to")
+
 
 class PathParams(BaseModel):
     user_id: int
@@ -162,52 +169,52 @@ class PathParams(BaseModel):
 
 class QueryParams(BaseModel):
     date_from: date = Field(
-        alias='from',
+        alias="from",
         default_factory=utc_today,
-        description='Date from (including); Defaults to today',
+        description="Date from (including); Defaults to today",
         examples=[  # examples for "from" field
-            Example(value='1970-01-01', summary='Start of UNIX Era'),
-            Example(value='2020-10-10'),
-            Example(value='2021-11-21'),
-            Example(value=utc_today().isoformat(), summary='Today'),
+            Example(value="1970-01-01", summary="Start of UNIX Era"),
+            Example(value="2020-10-10"),
+            Example(value="2021-11-21"),
+            Example(value=utc_today().isoformat(), summary="Today"),
         ],
     )
     date_to: date = Field(
-        alias='to',
+        alias="to",
         default_factory=utc_today,
-        description='Date to (including); Defaults to today',
+        description="Date to (including); Defaults to today",
     )
 
 
 @docs(
-    tags=['Admin', 'Users', 'Orders'],
-    summary='List user orders',
+    tags=["Admin", "Users", "Orders"],
+    summary="List user orders",
     response_models={HTTPStatus.OK: UserOrdersInfo},
     path_model=PathParams,
     query_model=QueryParams,
 )
 async def admin_user_orders_info(request: web.Request) -> web.Response:
-    user_id = int(request.match_info['user_id'])
+    user_id = int(request.match_info["user_id"])
     dates = QueryParams.model_validate(request.query)
     return web.json_response(
         {
-            'user_id': user_id,
-            'orders_count': 17,
-            'total_amount': 139.95,
-            'from': dates.date_from.isoformat(),
-            'to': dates.date_to.isoformat(),
+            "user_id": user_id,
+            "orders_count": 17,
+            "total_amount": 139.95,
+            "from": dates.date_from.isoformat(),
+            "to": dates.date_to.isoformat(),
         }
     )
 
 
 def main() -> None:
     app = web.Application()
-    app.router.add_get('/admin/user/{user_id}/orders', admin_user_orders_info, allow_head=False)
-    setup_docs(app, info=Info(title='My API', version='0.1.0'))
+    app.router.add_get("/admin/user/{user_id}/orders", admin_user_orders_info, allow_head=False)
+    setup_docs(app, info=Info(title="My API", version="0.1.0"))
     web.run_app(app)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()
 ```
 
@@ -240,49 +247,49 @@ class ItemBody(BaseModel):
 
 class ItemView(web.View):
     @docs(
-        tags=['Items'],
-        summary='Get item by ID',
+        tags=["Items"],
+        summary="Get item by ID",
         path_model=Item,
         response_models={HTTPStatus.OK: ItemResponse},
     )
     async def get(self) -> web.Response:
-        item_id = int(self.request.match_info['id'])
-        return web.json_response({'id': item_id, 'title': 'Thing'})
+        item_id = int(self.request.match_info["id"])
+        return web.json_response({"id": item_id, "title": "Thing"})
 
     @docs(
-        tags=['Items'],
-        summary='Update item',
+        tags=["Items"],
+        summary="Update item",
         path_model=Item,
         body_model=ItemBody,
         response_models={
-            HTTPStatus.OK: Response(model=ItemResponse, description='Item updated'),
+            HTTPStatus.OK: Response(model=ItemResponse, description="Item updated"),
         },
     )
     async def put(self) -> web.Response:
-        item_id = int(self.request.match_info['id'])
+        item_id = int(self.request.match_info["id"])
         body = ItemBody.model_validate_json(await self.request.content.read())
-        return web.json_response({'id': item_id, 'title': body.title})
+        return web.json_response({"id": item_id, "title": body.title})
 
     @docs(
-        tags=['Items'],
-        summary='Delete item',
+        tags=["Items"],
+        summary="Delete item",
         path_model=Item,
         response_models={
-            HTTPStatus.NO_CONTENT: Response(model=None, description='Item deleted'),
+            HTTPStatus.NO_CONTENT: Response(description="Item deleted"),
         },
     )
     async def delete(self) -> web.Response:
-        return web.json_response(status=HTTPStatus.NO_CONTENT)
+        return web.Response(status=HTTPStatus.NO_CONTENT)
 
 
 def main() -> None:
     app = web.Application()
-    app.router.add_view('/items/{id}', ItemView)
-    setup_docs(app, info=Info(title='My API', version='0.1.0'))
+    app.router.add_view("/items/{id}", ItemView)
+    setup_docs(app, info=Info(title="My API", version="0.1.0"))
     web.run_app(app)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()
 ```
 
@@ -306,38 +313,150 @@ class LegacyResponse(BaseModel):
 
 
 @docs(
-    tags=['Legacy'],
+    tags=["Legacy"],
     deprecated=True,  # this will mark the API method as deprecated only for the documentation
     response_models={HTTPStatus.OK: LegacyResponse},
 )
 async def old_endpoint(_: web.Request) -> web.Response:
-    return web.json_response({'status': 'old'})
+    return web.json_response({"status": "old"})
 
 
-@deprecated('Use /v2/resource instead')  # this will mark the function as deprecated, and it will be reflected in the documentation too
+@deprecated(
+    "Use /v2/resource instead"
+)  # this will mark the function as deprecated, and it will be reflected in the documentation too
 @docs(
-    tags=['Legacy'],
+    tags=["Legacy"],
     response_models={HTTPStatus.OK: LegacyResponse},
 )
 async def another_old_endpoint(_: web.Request) -> web.Response:
-    return web.json_response({'status': 'very old'})
+    return web.json_response({"status": "very old"})
 
 
 def main() -> None:
     app = web.Application()
     app.add_routes(
         [
-            web.get('/one', old_endpoint, allow_head=False),
-            web.get('/two', another_old_endpoint, allow_head=False),
+            web.get("/one", old_endpoint, allow_head=False),
+            web.get("/two", another_old_endpoint, allow_head=False),
         ],
     )
-    setup_docs(app, info=Info(title='My API', version='0.1.0'))
+    setup_docs(app, info=Info(title="My API", version="0.1.0"))
     web.run_app(app)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()
 ```
+
+
+### Authorization (OAuth2)
+
+Describe security schemes in `security_schemes`, and list the required ones in `security`.
+For OAuth2 pass `flows` with one or more flows: `implicit`, `password`, `client_credentials`, `authorization_code`,
+`device_authorization`.
+
+```python
+from aiohttp import web
+
+from aiohttp_docs import (
+    Info,
+    OAuthAuthorizationCodeFlow,
+    OAuthFlows,
+    SecurityScheme,
+    SecuritySchemeType,
+    setup_docs,
+)
+
+
+def main() -> None:
+    app = web.Application()
+    setup_docs(
+        app,
+        info=Info(title="My API", version="0.1.0"),
+        security_schemes={
+            "OAuth2": SecurityScheme(
+                type=SecuritySchemeType.OAUTH2,
+                flows=OAuthFlows(
+                    authorization_code=OAuthAuthorizationCodeFlow(
+                        authorization_url="https://auth.example.com/authorize",
+                        token_url="https://auth.example.com/token",
+                        scopes={"users:read": "Read users"},
+                    ),
+                ),
+            ),
+        },
+        security=[{"OAuth2": ["users:read"]}],
+    )
+    web.run_app(app)
+
+
+if __name__ == "__main__":
+    main()
+```
+
+For the `implicit` and `authorization_code` flows to work in Swagger UI, allow this redirect URL in your OAuth2 provider:
+`https://<your-host>/static/swagger/oauth2-redirect.html` (it depends on `static_url_path`).
+
+
+### Security of individual endpoints
+
+`security` in `setup_docs()` applies to all endpoints. Pass `security` to `@docs()` to override it for one endpoint:
+
+- `security=[]` — the endpoint is public
+- `security=[{"Bearer": []}, {"Cookie": []}]` — any of the schemes is enough
+- `security=[{"Bearer": [], "Cookie": []}]` — all schemes are required
+- `security=[{}, {"Bearer": []}]` — authorization is optional
+
+```python
+from http import HTTPStatus
+
+from aiohttp import web
+from pydantic import BaseModel
+
+from aiohttp_docs import Info, SecurityScheme, SecuritySchemeType, docs, setup_docs
+
+
+class Status(BaseModel):
+    status: str
+
+
+@docs(
+    summary="Health check",
+    security=[],  # public, the global security is not applied
+    response_models={HTTPStatus.OK: Status},
+)
+async def health(_: web.Request) -> web.Response:
+    return web.json_response({"status": "ok"})
+
+
+@docs(
+    summary="Account status",  # the global security is applied
+    response_models={HTTPStatus.OK: Status},
+)
+async def account_status(_: web.Request) -> web.Response:
+    return web.json_response({"status": "active"})
+
+
+def main() -> None:
+    app = web.Application()
+    app.router.add_get("/health", health, allow_head=False)
+    app.router.add_get("/account/status", account_status, allow_head=False)
+    setup_docs(
+        app,
+        info=Info(title="My API", version="0.1.0"),
+        security_schemes={"Bearer": SecurityScheme(type=SecuritySchemeType.HTTP, scheme="bearer")},
+        security=[{"Bearer": []}],
+    )
+    web.run_app(app)
+
+
+if __name__ == "__main__":
+    main()
+```
+
+All scheme names must be defined in `security_schemes`, otherwise the app fails on startup.
+
+This only describes the API: the library doesn't check authorization, do it in your handlers or middlewares.
 
 
 ### Disabling docs in production
@@ -355,17 +474,17 @@ def main():
     app = web.Application()
 
     # disable docs for production
-    # `/api/openapi.json`, `/api/doc` and `/static/swagger` will return 404 Not Found
+    # `/api/openapi.json`, `/api/docs` and `/static/swagger` will return 404 Not Found
     setup_docs(
         app,
-        info=Info(title='My API', version='0.1.0'),
-        enabled=os.getenv('ENVIRONMENT', '') != 'PRODUCTION',
+        info=Info(title="My API", version="0.1.0"),
+        enabled=os.getenv("ENVIRONMENT", "") != "PRODUCTION",
     )
 
     web.run_app(app)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()
 ```
 
@@ -375,5 +494,21 @@ if __name__ == '__main__':
 - Nested models, root models
 - Links in responses
 - Move from TypedDict to pydantic models (because of "termsOfService", and "Parameter.in" for instance)
-- Authorization
+
+Version 1:
+
+- authorization: done, but need to be checked and tested
+- servers: done, but need to be checked and tested
+- security: done, but need to be checked and tested
+- components: done (probably partially), need to be checked and tested
+- tags
+- webhooks
+- externalDocs
+
+Version 2:
+
 - Automatic validation of the body, response, query, path etc (based on annotations)
+
+## Documentation
+
+OpenAPI Specification: https://github.com/OAI/OpenAPI-Specification/blob/main/versions/3.2.0.md

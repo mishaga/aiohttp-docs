@@ -28,13 +28,17 @@ from ._update_version_file import update_version_file
 
 logging.basicConfig(
     level=logging.INFO,
-    format='%(asctime)s - %(levelname)s - %(message)s',
+    format="%(asctime)s - %(levelname)s - %(message)s",
     handlers=[logging.StreamHandler()],
 )
 logger = logging.getLogger()
 
 
-async def download_and_update_swagger_ui(current_version: str, new_version: str) -> None:
+async def download_and_update_swagger_ui(
+    *,
+    current_version: str,
+    new_version: str,
+) -> None:
     """Download and update Swagger UI files to the specified version.
 
     Args:
@@ -44,11 +48,11 @@ async def download_and_update_swagger_ui(current_version: str, new_version: str)
     Raises:
         ValueError: If download or update fails
     """
-    logger.info('Updating Swagger UI from %s to %s', current_version, new_version)
+    logger.info("Updating Swagger UI from %s to %s", current_version, new_version)
 
     with tempfile.TemporaryDirectory() as temp_dir:
         temp_path = Path(temp_dir)
-        tar_path = temp_path / f'{new_version}.tar.gz'
+        tar_path = temp_path / f"{new_version}.tar.gz"
 
         # download archive
         await download_archive(
@@ -68,11 +72,11 @@ async def download_and_update_swagger_ui(current_version: str, new_version: str)
         )
 
     # update index.html and version references
-    update_index_file(SWAGGER_UI_DIR_PATH / 'index.html')
+    update_index_file(SWAGGER_UI_DIR_PATH / "index.html")
     update_version_file(new_version)
     update_readme_file(new_version)
 
-    logger.info('Successfully updated Swagger UI to version %s', new_version)
+    logger.info("Successfully updated Swagger UI to version %s", new_version)
 
 
 async def run() -> None:
@@ -83,7 +87,7 @@ async def run() -> None:
 
     # Check if update is needed
     if current_version == latest_version:
-        logger.info('Swagger UI is already up to date (%s)', latest_version)
+        logger.info("Swagger UI is already up to date (%s)", latest_version)
         return
 
     # Download and update swagger UI
@@ -102,11 +106,11 @@ def main() -> int:
     try:
         asyncio.run(run())
     except Exception:
-        logger.exception('Failed to update Swagger UI')
+        logger.exception("Failed to update Swagger UI")
         return 1
 
     return 0
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     sys.exit(main())

@@ -2,3 +2,6 @@
 /.venv
 /dist
 /.coverage
+/.python-version
+/var
+__pycache__/

@@ -1,124 +1,175 @@
 import inspect
 from collections.abc import Generator
-from http import HTTPMethod, HTTPStatus
+from http import HTTPMethod
 
-from aiohttp import web
+from aiohttp import hdrs, web
 from aiohttp.typedefs import Handler
 from aiohttp.web_urldispatcher import AbstractRoute
 from pydantic import BaseModel
 
-from ._constants import DOCS_ATTR_NAME, OPENAPI_SPEC_VERSION
-from ._doc_models import ApiEndpoint, Response, Responses
+from ._constants import DOCS_ATTR_NAME, OPENAPI_SPEC_VERSION, PATH_ITEM_METHODS
+from ._doc_models import ApiEndpoint, Responses
 from ._enums import ParameterType
 from ._inner_models import RouteInfo
-from ._spec_models import Info, OpenApiSpecification, Operation, Parameter, PathItem
+from ._parameter_helpers import get_parameter_examples, get_parameter_name
+from ._response_helpers import get_status_description, normalize_response
+from ._schema_collector import SchemaCollector
+from ._security_helpers import validate_security_names
+from ._spec_models import (
+    Components,
+    Info,
+    OpenApiSpecification,
+    Operation,
+    Parameter,
+    PathItem,
+    SecurityRequirement,
+    SecurityScheme,
+    Server,
+)
 
 
 def build_openapi_spec(
     app: web.Application,
     *,
     info: Info,
+    servers: list[Server] | None = None,
+    security_schemes: dict[str, SecurityScheme] | None = None,
+    security: list[SecurityRequirement] | None = None,
 ) -> OpenApiSpecification:
-    """Build OpenAPI 3.1 specification from application routes."""
+    """Build OpenAPI 3.2 specification from application routes."""
     paths: dict[str, PathItem] = {}
+    routes = [route_info for route in app.router.routes() for route_info in extract_route_info(route)]
+    validate_security_names(routes, security=security, defined_names=security_schemes or {})
+    collector = SchemaCollector(getattr(route_info.handler, DOCS_ATTR_NAME) for route_info in routes)
 
-    for route in app.router.routes():
-        for handler in extract_route_info(route):
-            if handler.path not in paths:
-                paths[handler.path] = PathItem()
-            paths[handler.path][handler.method.lower()] = handler.operation
+    for route_info in routes:
+        add_operation(
+            path_item=paths.setdefault(route_info.path, PathItem()),
+            method=route_info.method,
+            operation=extract_operation(route_info.handler, collector),
+        )
 
-    return OpenApiSpecification(
+    spec = OpenApiSpecification(
         openapi=OPENAPI_SPEC_VERSION,
         info=info,
         paths=paths,
     )
 
+    if servers:
+        spec.servers = servers
+
+    if collector.schemas or security_schemes:
+        components = Components()
+        if collector.schemas:
+            components.schemas = collector.schemas
+        if security_schemes:
+            components.security_schemes = security_schemes
+        spec.components = components
+
+    if security:
+        spec.security = security
+
+    return spec
+
 
 def extract_route_info(route: AbstractRoute) -> Generator[RouteInfo]:
-    if inspect.isfunction(route.handler) and hasattr(route.handler, DOCS_ATTR_NAME):
-        method = HTTPMethod(route.method)
-        path = route.resource.canonical
-        operation = extract_operation(route.handler)
-        yield RouteInfo(
-            method=method,
-            path=path,
-            operation=operation,
-        )
+    """Find documented handlers of the route."""
+    if route.resource is None:
+        return
 
-    elif inspect.isclass(route.handler):
-        for m in HTTPMethod:
-            method = HTTPMethod(m)
+    path = route.resource.canonical
+    is_any_method = route.method == hdrs.METH_ANY
+
+    if inspect.isclass(route.handler):
+        for method in HTTPMethod if is_any_method else (route.method,):
             handler = getattr(route.handler, method.lower(), None)
-            if handler and hasattr(handler, DOCS_ATTR_NAME):
-                path = route.resource.canonical
-                operation = extract_operation(handler)
-                yield RouteInfo(
-                    method=method,
-                    path=path,
-                    operation=operation,
-                )
+            if handler is not None and hasattr(handler, DOCS_ATTR_NAME):
+                yield RouteInfo(method=method, path=path, handler=handler)
+
+    elif hasattr(route.handler, DOCS_ATTR_NAME):
+        for method in PATH_ITEM_METHODS if is_any_method else (route.method,):
+            yield RouteInfo(method=method, path=path, handler=route.handler)
 
 
-def extract_operation(handler: Handler) -> Operation:
+def add_operation(path_item: PathItem, method: str, operation: Operation) -> None:
+    """Add an operation to the path item."""
+    if method in PATH_ITEM_METHODS:
+        setattr(path_item, method.lower(), operation)
+    else:
+        path_item.additional_operations = {
+            **(path_item.additional_operations or {}),
+            method: operation,
+        }
+
+
+def extract_operation(
+    handler: Handler,
+    collector: SchemaCollector,
+) -> Operation:
     """Extract OpenAPI path information from a documented route."""
     docs_data: ApiEndpoint = getattr(handler, DOCS_ATTR_NAME)
-    parameters = get_parameters(docs_data=docs_data)
+    parameters = get_parameters(docs_data=docs_data, collector=collector)
 
-    operation: Operation = {}
+    operation = Operation()
 
-    if 'tags' in docs_data:
-        operation['tags'] = docs_data['tags']
+    if "tags" in docs_data:
+        operation.tags = docs_data["tags"]
 
-    if 'summary' in docs_data:
-        operation['summary'] = docs_data['summary']
+    if "summary" in docs_data:
+        operation.summary = docs_data["summary"]
 
-    if 'description' in docs_data:
-        operation['description'] = docs_data['description']
+    if "description" in docs_data:
+        operation.description = docs_data["description"]
     else:
         docstring = inspect.getdoc(handler)
         if docstring:
-            operation['description'] = docstring
+            operation.description = docstring
 
-    if 'deprecated' in docs_data:
-        operation['deprecated'] = docs_data['deprecated']
-    elif hasattr(handler, '__deprecated__'):
-        operation['deprecated'] = True
+    if "deprecated" in docs_data:
+        operation.deprecated = docs_data["deprecated"]
+    elif hasattr(handler, "__deprecated__"):
+        operation.deprecated = True
 
     if parameters:
-        operation['parameters'] = parameters
+        operation.parameters = parameters
 
-    if 'body_model' in docs_data:
-        operation['requestBody'] = get_request_body(
-            model_class=docs_data['body_model'],
+    if "body_model" in docs_data:
+        operation.request_body = get_request_body(
+            model_class=docs_data["body_model"],
             required=True,
+            collector=collector,
         )
 
-    if docs_data.get('response_models'):
-        operation['responses'] = get_responses(docs_data['response_models'])
+    if docs_data["response_models"]:
+        operation.responses = get_responses(docs_data["response_models"], collector)
+
+    # None means that the global security is applied, and an empty list removes it
+    operation.security = docs_data.get("security")
 
     return operation
 
 
-def get_responses(response_models: Responses) -> dict[str, dict]:
+def get_responses(
+    response_models: Responses,
+    collector: SchemaCollector,
+) -> dict[str, dict]:
     responses = {}
 
     for status_code, data in response_models.items():
-        if not isinstance(status_code, HTTPStatus):
-            status_code = HTTPStatus(status_code)  # noqa: PLW2901
-
-        response = data
-        if data is None or (inspect.isclass(data) and issubclass(data, BaseModel)):
-            response = Response(model=data)
-
-        responses[status_code.value] = {
-            'description': response.get('description', status_code.phrase),
-            'content': {
-                'application/json': {
-                    'schema': response['model'].model_json_schema() if response['model'] else None,
-                },
-            },
+        response = normalize_response(data)
+        response_object: dict = {
+            "description": response.get("description", get_status_description(status_code)),
         }
+
+        model_class = response.get("model")
+        if model_class:
+            response_object["content"] = {
+                "application/json": {
+                    "schema": collector.get_response_schema(model_class),
+                },
+            }
+
+        responses[str(int(status_code))] = response_object
 
     return responses
 
@@ -127,12 +178,13 @@ def get_request_body(
     model_class: type[BaseModel],
     *,
     required: bool,
+    collector: SchemaCollector,
 ) -> dict:
     return {
-        'required': required,
-        'content': {
-            'application/json': {
-                'schema': model_class.model_json_schema(),
+        "required": required,
+        "content": {
+            "application/json": {
+                "schema": collector.get_body_schema(model_class),
             },
         },
     }
@@ -141,52 +193,76 @@ def get_request_body(
 def get_parameter_by_type(
     model_class: type[BaseModel],
     parameter_type: ParameterType,
+    collector: SchemaCollector,
 ) -> list[Parameter]:
-    schema = model_class.model_json_schema()
-    properties = []
-
-    for field_name, field_info in model_class.model_fields.items():
-        schema_prop_name = field_info.alias or field_name
-        field_schema = schema['properties'][schema_prop_name]
-        field_schema.pop('description', None)
-        field_schema.pop('examples', None)
-
-        parameter: Parameter = {
-            'name': field_info.serialization_alias or field_name,
-            'in': parameter_type,
-            'required': field_info.is_required(),
-            'deprecated': bool(field_info.deprecated),
-            'schema': field_schema,
-        }
-
-        if field_info.description:
-            parameter['description'] = field_info.description
-
-        if field_info.examples:
-            examples = {}
-            for example in field_info.examples:
-                key = example.get('summary') or example.get('value') or example.get('description', '')
-                examples[key] = example
-            parameter['examples'] = examples
-
-        properties.append(parameter)
-
-    return properties
-
-
-def get_parameters(docs_data: ApiEndpoint) -> list[Parameter]:
+    properties = collector.get_parameter_schema(model_class).get("properties", {})
     parameters = []
 
-    if 'path_model' in docs_data:
-        parameters.extend(get_parameter_by_type(docs_data['path_model'], ParameterType.PATH))
+    for field_name, field_info in model_class.model_fields.items():
+        name = get_parameter_name(field_name, field_info, properties)
+        if name is None:
+            continue
 
-    if 'query_model' in docs_data:
-        parameters.extend(get_parameter_by_type(docs_data['query_model'], ParameterType.QUERY))
+        parameter = Parameter(
+            name=name,
+            location=parameter_type,
+            required=parameter_type == ParameterType.PATH or field_info.is_required(),
+            deprecated=bool(field_info.deprecated),
+            schema_={k: v for k, v in properties[name].items() if k not in {"description", "examples"}},
+        )
 
-    if 'header_model' in docs_data:
-        parameters.extend(get_parameter_by_type(docs_data['header_model'], ParameterType.HEADER))
+        if field_info.description:
+            parameter.description = field_info.description
 
-    if 'cookie_model' in docs_data:
-        parameters.extend(get_parameter_by_type(docs_data['cookie_model'], ParameterType.COOKIE))
+        if field_info.examples:
+            parameter.examples = get_parameter_examples(field_info.examples)
+
+        parameters.append(parameter)
+
+    return parameters
+
+
+def get_parameters(
+    docs_data: ApiEndpoint,
+    *,
+    collector: SchemaCollector,
+) -> list[Parameter]:
+    parameters = []
+
+    if "path_model" in docs_data:
+        parameters.extend(
+            get_parameter_by_type(
+                model_class=docs_data["path_model"],
+                parameter_type=ParameterType.PATH,
+                collector=collector,
+            ),
+        )
+
+    if "query_model" in docs_data:
+        parameters.extend(
+            get_parameter_by_type(
+                model_class=docs_data["query_model"],
+                parameter_type=ParameterType.QUERY,
+                collector=collector,
+            ),
+        )
+
+    if "header_model" in docs_data:
+        parameters.extend(
+            get_parameter_by_type(
+                model_class=docs_data["header_model"],
+                parameter_type=ParameterType.HEADER,
+                collector=collector,
+            ),
+        )
+
+    if "cookie_model" in docs_data:
+        parameters.extend(
+            get_parameter_by_type(
+                model_class=docs_data["cookie_model"],
+                parameter_type=ParameterType.COOKIE,
+                collector=collector,
+            ),
+        )
 
     return parameters

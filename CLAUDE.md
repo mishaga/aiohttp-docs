@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-`aiohttp-docs` is a Python library that auto-generates OpenAPI 3.1 / Swagger UI documentation for aiohttp web servers. Routes are annotated via a `@docs(...)` decorator; a single `setup_docs(app, ...)` call wires in the spec endpoint and Swagger UI.
+`aiohttp-docs` is a Python library that auto-generates OpenAPI 3.2 / Swagger UI documentation for aiohttp web servers. Routes are annotated via a `@docs(...)` decorator; a single `setup_docs(app, ...)` call wires in the spec endpoint and Swagger UI.
 
 **Python >=3.13** required. Uses `uv` as the package manager.
 
@@ -22,8 +22,12 @@ make test-ci               # pytest with coverage (no warnings)
 make test-report           # pytest with HTML coverage report
 make lock                  # uv lock --upgrade
 
-# Run example server
-uv run example/
+# Run a single test
+uv run pytest tests/test_file.py::test_name    # by name
+uv run pytest -k 'pattern'                     # by keyword
+
+# Run an example server (the list is in examples/README.md)
+uv run -m examples.comprehensive
 
 # Update bundled Swagger UI assets
 uv run tools/update_swagger_ui/
@@ -37,20 +41,25 @@ uv run tools/update_swagger_ui/
 
 ### Core Flow
 
-1. **`@docs(...)` decorator** (`_decorator.py`) — attaches an `ApiEndpoint` TypedDict as `_openapi_docs` attribute on handler functions
-2. **`build_openapi_spec(app, info)`** (`_spec_builder.py`) — at startup, iterates `app.router.routes()`, finds handlers with `_openapi_docs`, and builds the full OpenAPI 3.1 spec. Supports both function handlers and class-based views (iterates HTTP methods on classes). Falls back to handler docstrings for descriptions, `__deprecated__` for deprecation, and `request_body` parameter annotations for body models.
-3. **View factories** (`_views.py`) — `get_json_spec_view` and `get_swagger_view` return closures that capture the built spec, so it's computed once at startup
-4. **`setup_docs(app, ...)`** (`_setup.py`) — registers three routes: static files (Swagger UI assets), JSON spec endpoint, and Swagger UI HTML page
+1. **`@docs(...)` decorator** (`_decorator.py`) — attaches an `ApiEndpoint` TypedDict as `_openapi_docs` attribute on the original function; `@wraps` copies `__dict__` to the wrapper so the attribute is visible to the spec builder
+2. **`build_openapi_spec(app, info)`** (`_spec_builder.py`) — iterates `app.router.routes()`, finds handlers with `_openapi_docs`, and builds the full OpenAPI 3.2 spec. Supports functions, bound methods and class-based views. Falls back to handler docstrings for descriptions and `__deprecated__` for deprecation. Methods without their own Path Item field (e.g. `CONNECT`, custom ones) go to `additionalOperations`. Raises `ValueError` if a security requirement refers to an undefined scheme
+3. **`SchemaCollector`** (`_schema_collector.py`) — generates schemas for all documented models in a single `models_json_schema()` call, so Pydantic resolves name clashes and recursion. Bodies and parameters use `validation` mode, responses use `serialization` mode. Parameter models are described field by field and are not added to `components/schemas`, only the schemas they reference are
+4. **Views** (`_views.py`) — `render_json_spec` and `render_swagger_html` render both responses once at startup; `json_spec_view` and `swagger_view` return them from the app storage (`APP_KEY_*` in `_constants.py`)
+5. **`setup_docs(app, ...)`** (`_setup.py`) — registers three named routes (names defined in `_constants.py`): static files (`docs.swagger.static`), JSON spec endpoint (`docs.openapi.spec`), and Swagger UI HTML page (`docs.swagger.ui`), and adds an `on_startup` hook which builds the spec. It must not be built earlier: routes may be added later, and a subapp gets its prefix only in `add_subapp()`
 
 ### Key Design Decisions
 
-- **TypedDicts for OpenAPI structures** (`_spec_models.py`, `_doc_models.py`) — lightweight and directly JSON-serializable, not Pydantic models
-- **Pydantic for user schemas** — `model_json_schema()` generates requestBody/response schemas; `model_fields` with alias awareness generates parameters
-- **Template substitution** — Swagger UI `index.html` uses `string.Template` with `$path`, `$static`, `$layout` placeholders
+- **Pydantic models for OpenAPI structures** (`_spec_models.py`) — snake_case fields, `serialization_alias` gives the names from the specification (e.g. `location` → `in`), unknown fields are forbidden by `SpecBaseModel`. `@docs(...)` arguments (`_doc_models.py`) are TypedDicts, their unknown fields are rejected in `_doc_validators.py`
+- **Pydantic for user schemas** — `models_json_schema()` generates requestBody/response schemas; `model_fields` with alias awareness generates parameters
+- **Template substitution** — Swagger UI `index.html` uses `string.Template` with `$path`, `$static`, `$layout` placeholders. The script in it is generated by `tools/update_swagger_ui/_update_index_file.py`, so change both
 - **Bundled Swagger UI** — static assets live in `aiohttp_docs/swagger/`; `tools/update_swagger_ui/` automates downloading new versions from GitHub
+
+### Testing
+
+Tests use `pytest-aiohttp` for async handler testing.
 
 ## Code Style
 
-- **Ruff** is the sole linter/formatter: line length 120, single quotes, spaces, Google docstring convention
-- All ruff rules enabled except Q000, Q003, COM812
+- **Ruff** is the sole linter/formatter: line length 120, double quotes, spaces, Google docstring convention
+- All ruff rules enabled except Q000, Q003, COM812, CPY001 (and D, PLR2004, S101 in tests)
 - Pre-commit hooks enforce formatting on commit

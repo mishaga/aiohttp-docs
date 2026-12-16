@@ -1,7 +1,4 @@
-.PHONY: venv deps lock lint test test-ci test-report pre-commit update-swagger
-
-venv:
-	uv venv
+.PHONY: deps lock lint test test-ci test-report pre-commit update-swagger
 
 deps:
 	uv sync --frozen --all-extras --dev

@@ -14,9 +14,9 @@ def get_current_swagger_version() -> str:
     try:
         version = SWAGGER_UI_VERSION_FILE_PATH.read_text().strip()
     except (OSError, FileNotFoundError) as e:
-        version = 'unknown'
-        logger.warning('Could not read current version: %s', e)
+        version = "unknown"
+        logger.warning("Could not read current version: %s", e)
     else:
-        logger.info('Current Swagger UI version: %s', version)
+        logger.info("Current Swagger UI version: %s", version)
 
     return version

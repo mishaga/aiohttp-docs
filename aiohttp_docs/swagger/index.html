@@ -19,6 +19,7 @@
       // Begin Swagger UI call region
       window.ui = SwaggerUIBundle({
         url: "$path",
+        oauth2RedirectUrl: new URL("$static/oauth2-redirect.html", window.location.href).href,
         dom_id: '#swagger-ui',
         deepLinking: true,
         presets: [

@@ -1,0 +1,31 @@
+# Examples
+
+Run an example from the root of the repository, and open http://localhost:8080/api/docs
+(`docs_settings` has another URL: http://localhost:8080/docs):
+
+```bash
+uv run -m examples.quick_start
+```
+
+| Example | What it shows |
+|---|---|
+| [quick_start](quick_start) | Minimal app, summary, tags, docstring as a description |
+| [api_info](api_info) | Contacts, licence, terms of service, servers with variables |
+| [request_body](request_body) | JSON body: constraints, defaults, examples, validation errors |
+| [responses](responses) | Responses with and without a model or a description, non-standard status codes |
+| [path_and_query_parameters](path_and_query_parameters) | Aliases, defaults, enums, examples, deprecated and hidden parameters |
+| [headers_and_cookies](headers_and_cookies) | Header and cookie parameters |
+| [class_based_views](class_based_views) | Methods of `web.View` |
+| [controllers](controllers) | Bound methods as handlers |
+| [http_methods](http_methods) | `QUERY`, custom methods, all methods at once (`*`) |
+| [deprecated_endpoints](deprecated_endpoints) | `deprecated=True`, `@warnings.deprecated`, deprecated fields |
+| [nested_models](nested_models) | Nested, recursive and root models, enums |
+| [generic_models](generic_models) | `Page[User]` and `Page[Book]` |
+| [discriminated_unions](discriminated_unions) | Schema depends on the value of a field |
+| [input_and_output_schemas](input_and_output_schemas) | Computed fields and serialization aliases: `Model-Input` and `Model-Output` |
+| [security_schemes](security_schemes) | Basic, Bearer, API keys, mutual TLS, OpenID Connect |
+| [endpoint_security](endpoint_security) | Global security, public endpoints, any or all schemes, optional authorization |
+| [oauth2](oauth2) | All OAuth2 flows, scopes of individual endpoints |
+| [subapps](subapps) | Common documentation and separate documentation of a subapp |
+| [docs_settings](docs_settings) | Custom URLs, layout, switching the documentation off in production |
+| [comprehensive](comprehensive) | Everything at once |

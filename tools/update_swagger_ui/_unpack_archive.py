@@ -18,23 +18,23 @@ def unpack_archive(tar_path: Path, target_dir: Path) -> None:
     Raises:
         ValueError: If extraction fails
     """
-    logger.info('Unpacking archive %s', tar_path)
+    logger.info("Unpacking archive %s", tar_path)
 
     try:
         _unpack_archive(tar_path, target_dir)
     except (OSError, tarfile.TarError) as e:
-        logger.exception('Failed to extract %s', tar_path)
-        msg = f'Extraction failed: {e}'
+        logger.exception("Failed to extract %s", tar_path)
+        msg = f"Extraction failed: {e}"
         raise ValueError(msg) from e
     else:
-        logger.info('Archive unpacked to %s', target_dir)
+        logger.info("Archive unpacked to %s", target_dir)
 
 
 def _unpack_archive(tar_path: Path, target_dir: Path) -> None:
     with tarfile.open(tar_path) as tar_file:
         all_members = tar_file.getmembers()
         root_folder = all_members[0]
-        prefix = f'{root_folder.name}/dist/'
+        prefix = f"{root_folder.name}/dist/"
 
         members = []
         for member in all_members:
@@ -43,8 +43,8 @@ def _unpack_archive(tar_path: Path, target_dir: Path) -> None:
                 m.name = member.name.removeprefix(prefix)
                 members.append(m)
 
-        tar_file.extractall(  # noqa: S202 Uses of `tarfile.extractall()`
+        tar_file.extractall(
             path=target_dir,
             members=members,
-            filter='fully_trusted',
+            filter="data",
         )

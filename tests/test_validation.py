@@ -1,0 +1,68 @@
+import re
+
+import pytest
+from aiohttp import web
+from pydantic import ValidationError
+
+from aiohttp_docs import Info, Response, SecurityRequirement, SecurityScheme, SecuritySchemeType, docs, setup_docs
+from aiohttp_docs._parameter_helpers import get_parameter_examples
+from tests.handlers import make_handler
+from tests.models import Simple
+from tests.spec_loader import SpecLoader
+
+SCHEMES = {"Bearer": SecurityScheme(type=SecuritySchemeType.HTTP, scheme="bearer")}
+
+
+def make_app(
+    *,
+    endpoint: list[SecurityRequirement] | None = None,
+    security: list[SecurityRequirement] | None = None,
+    schemes: dict[str, SecurityScheme] | None = None,
+) -> web.Application:
+    app = web.Application()
+    app.router.add_post("/users", make_handler(security=endpoint or []))
+    setup_docs(app, info=Info(title="Test", version="1"), security_schemes=schemes, security=security)
+    return app
+
+
+def test_unknown_model_field() -> None:
+    with pytest.raises(ValidationError, match="license"):
+        Info(title="Test", version="1", license="MIT")
+
+
+def test_unknown_docs_field() -> None:
+    with pytest.raises(TypeError, match=re.escape("docs() got unknown fields: sumary.")):
+        docs(sumary="Typo", response_models={200: Simple})
+
+
+def test_unknown_response_field() -> None:
+    with pytest.raises(TypeError, match="Response for status 404 got unknown fields: desc"):
+        docs(response_models={200: Simple, 404: Response(desc="Typo")})
+
+
+async def test_undefined_endpoint_scheme() -> None:
+    app = make_app(endpoint=[{"Bearer": []}, {"Baerer": []}], schemes=SCHEMES)
+
+    with pytest.raises(ValueError, match=r"POST /users: Baerer\. Defined in `security_schemes`: Bearer"):
+        await web.AppRunner(app).setup()
+
+
+async def test_undefined_global_scheme() -> None:
+    app = make_app(security=[{"Bearer": []}])
+
+    with pytest.raises(ValueError, match=r"setup_docs\(\): Bearer\. Defined in `security_schemes`: none"):
+        await web.AppRunner(app).setup()
+
+
+async def test_scheme_uri_is_allowed(load_spec: SpecLoader) -> None:
+    security = [{"https://example.com/shared.json#/components/securitySchemes/Bearer": []}]
+    spec = await load_spec(security=security)
+
+    assert spec["security"] == security
+
+
+def test_dict_examples() -> None:
+    examples = get_parameter_examples([{"summary": "Named", "value": 1}, {"id": 1}])
+
+    assert [example.value for example in examples.values()] == [1, {"id": 1}]
+    assert list(examples) == ["Named", "{'id': 1}"]
