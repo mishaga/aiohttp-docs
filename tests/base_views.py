@@ -145,6 +145,16 @@ class BrokenInvalidRequestView(InvalidRequestView):
         return {400: {"desc": "Typo"}}
 
 
+class ProtectedView(BaseView):
+    async def check_access(self) -> None:
+        if "Authorization" not in self.request.headers:
+            assert self.request._read_bytes is None  # noqa: SLF001
+            raise web.HTTPUnauthorized
+
+    async def post(self, body: UserBody) -> UserBody:
+        return body
+
+
 class BrokenView(BaseView):
     async def get(self) -> dict:
         return {}

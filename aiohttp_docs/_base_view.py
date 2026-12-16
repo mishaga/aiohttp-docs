@@ -43,6 +43,13 @@ class BaseView(web.View):
         """
         return {HTTPStatus.BAD_REQUEST: ValidationErrorResponse}
 
+    async def check_access(self) -> None:
+        """Raise an exception if the request must be rejected, by default all requests are allowed.
+
+        It is called before data of the request is read and validated, so strangers don't get validation errors.
+        It isn't called for methods which the view doesn't have, the response to them is 405 Method Not Allowed.
+        """
+
     def __await__(self) -> Generator[Any, None, web.StreamResponse]:
         """Handle the request."""
         return self._handle().__await__()
@@ -51,6 +58,8 @@ class BaseView(web.View):
         method = self.request.method
         if method not in self._argument_models:
             raise web.HTTPMethodNotAllowed(method, self._argument_models)
+
+        await self.check_access()
 
         arguments = {
             argument.value: await parse_argument(self.request, argument, model_class)

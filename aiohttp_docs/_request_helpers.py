@@ -11,6 +11,7 @@ from pydantic.fields import FieldInfo
 
 from ._annotation_helpers import flatten_annotation, has_json
 from ._enums import HandlerArgument
+from ._exceptions import InvalidRequestError
 from ._parameter_helpers import get_field_names
 
 
@@ -21,7 +22,7 @@ async def parse_argument(
 ) -> BaseModel:
     """Read an argument of a handler from the request.
 
-    Raises HTTPBadRequest if the data is invalid, the original ValidationError is in its `__cause__`.
+    Raises InvalidRequestError if the data is invalid.
     """
     try:
         match argument:
@@ -36,7 +37,7 @@ async def parse_argument(
             case HandlerArgument.BODY:
                 return model_class.model_validate_json(await request.read())
     except ValidationError as e:
-        raise web.HTTPBadRequest(text=render_errors(e, argument), content_type="application/json") from e
+        raise InvalidRequestError(argument=argument, validation_error=e, text=render_errors(e, argument)) from e
 
 
 def render_errors(

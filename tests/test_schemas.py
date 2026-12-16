@@ -58,8 +58,18 @@ async def test_body_and_response_versions_of_one_model(load_spec: SpecLoader) ->
     assert set(schemas[response_ref.removeprefix(REF)]["properties"]) == {"first", "nickname", "full"}
 
 
-async def test_null_default_is_kept(load_spec: SpecLoader) -> None:
-    spec = await load_spec(web.post("/", make_handler(body_model=models.WithComputedField, response_models={})))
+async def test_null_default_is_omitted(load_spec: SpecLoader) -> None:
+    model = models.WithDefaults
+    spec = await load_spec(web.post("/", make_handler(body_model=model, response_models={200: model})))
 
-    nickname = spec["components"]["schemas"]["WithComputedField"]["properties"]["nickname"]
-    assert nickname["default"] is None
+    schemas = spec["components"]["schemas"]
+    assert set(schemas) == {"Simple", "WithDefaults"}
+    assert "required" not in schemas["WithDefaults"]
+    assert schemas["WithDefaults"]["properties"] == {
+        "name": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Name"},
+        "simple": {"anyOf": [{"$ref": f"{REF}Simple"}, {"type": "null"}]},
+        "explicit": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Explicit", "default": None},
+        "count": {"type": "integer", "title": "Count", "default": 0},
+        "is_active": {"type": "boolean", "title": "Is Active", "default": False},
+        "text": {"type": "string", "title": "Text", "default": ""},
+    }

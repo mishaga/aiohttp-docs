@@ -43,6 +43,15 @@ class WithComputedField(BaseModel):
         return self.first
 
 
+class WithDefaults(BaseModel):
+    name: str | None = None
+    simple: Simple | None = None
+    explicit: str | None = Field(default=None, json_schema_extra={"default": None})
+    count: int = 0
+    is_active: bool = False
+    text: str = ""
+
+
 class PathParams(BaseModel):
     id: int = 1
 
