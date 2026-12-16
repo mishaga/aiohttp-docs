@@ -1,126 +1,119 @@
 """OpenAPI specification models.
 
-https://github.com/OAI/OpenAPI-Specification/blob/main/versions/3.1.0.md
+https://github.com/OAI/OpenAPI-Specification/blob/main/versions/3.2.0.md
 
 https://editor-next.swagger.io
 """
 
-from typing import Any, Required, TypedDict
+from typing import Any
+
+from pydantic import BaseModel, Field
 
 from ._enums import ParameterType, SecuritySchemeIn, SecuritySchemeType
 
 
-class Licence(TypedDict, total=False):
-    name: Required[str]
-    identifier: str
-    url: str
-
-
-class Contact(TypedDict, total=False):
+class Licence(BaseModel):
     name: str
+    identifier: str | None = None
+    url: str | None = None
+
+
+class Contact(BaseModel):
+    name: str | None = None
+    url: str | None = None
+    email: str | None = None
+
+
+class Info(BaseModel):
+    title: str
+    version: str
+    summary: str | None = None
+    description: str | None = None
+    terms_of_service: str | None = Field(default=None, serialization_alias="termsOfService")
+    contact: Contact | None = None
+    licence: Licence | None = None
+
+
+class ServerVariable(BaseModel):
+    enum: list[str] | None = None
+    default: str | None = None
+    description: str | None = None
+
+
+class Server(BaseModel):
     url: str
-    email: str
+    description: str | None = None
+    variables: dict[str, ServerVariable] | None = None
 
 
-class Info(TypedDict, total=False):
-    title: Required[str]
-    summary: str
-    description: str
-    termsOfService: str
-    contact: Contact
-    licence: Licence
-    version: Required[str]
+class Example(BaseModel):
+    summary: str | None = None
+    description: str | None = None
+    value: Any = None
+    external_value: Any = Field(default=None, serialization_alias="externalValue")
 
 
-class ServerVariable(TypedDict, total=False):
-    enum: list[str]
-    default: str
-    description: str
+class Parameter(BaseModel):
+    name: str
+    location: ParameterType = Field(serialization_alias="in")
+    required: bool
+    description: str | None = None
+    deprecated: bool | None = None
+    examples: dict[str, Example] | None = None
+    schema: dict | None = None
 
 
-class Server(TypedDict, total=False):
-    url: Required[str]
-    description: str
-    variables: dict[str, ServerVariable]
+class SecurityScheme(BaseModel):
+    type: SecuritySchemeType
+    description: str | None = None
+    name: str | None = None
+    location: SecuritySchemeIn | None = Field(default=None, serialization_alias="in")
+    scheme: str | None = None
+    bearer_format: str | None = Field(default=None, serialization_alias="bearerFormat")
+    open_id_connect_url: str | None = Field(default=None, serialization_alias="openIdConnectUrl")
 
-
-class Example(TypedDict, total=False):
-    summary: str
-    description: str
-    value: Any
-    externalValue: Any
-
-
-Parameter = TypedDict(
-    'Parameter',
-    {
-        'name': Required[str],
-        'in': Required[ParameterType],
-        'description': str,
-        'required': Required[bool],
-        'deprecated': bool,
-        'examples': dict[str, Example],
-        'schema': dict,
-    },
-    total=False,
-)
-
-
-SecurityScheme = TypedDict(
-    'SecurityScheme',
-    {
-        'type': Required[SecuritySchemeType],
-        'description': str,
-        'name': str,
-        'in': SecuritySchemeIn,
-        'scheme': str,
-        'bearerFormat': str,
-        'openIdConnectUrl': str,
-    },
-    total=False,
-)
 
 type SecurityRequirement = dict[str, list[str]]
 
 
-class Operation(TypedDict, total=False):
-    tags: list[str]
-    summary: str
-    description: str
-    deprecated: bool
-    parameters: list[Parameter]
-    requestBody: dict
-    responses: dict[str, dict]
+class Operation(BaseModel):
+    tags: list[str] | None = None
+    summary: str | None = None
+    description: str | None = None
+    deprecated: bool | None = None
+    parameters: list[Parameter] | None = None
+    request_body: dict | None = Field(default=None, serialization_alias="requestBody")
+    responses: dict[str, dict] | None = None
 
 
-class PathItem(TypedDict, total=False):
-    get: Operation
-    put: Operation
-    post: Operation
-    delete: Operation
-    options: Operation
-    head: Operation
-    patch: Operation
-    trace: Operation
+class PathItem(BaseModel):
+    get: Operation | None = None
+    put: Operation | None = None
+    post: Operation | None = None
+    delete: Operation | None = None
+    options: Operation | None = None
+    head: Operation | None = None
+    patch: Operation | None = None
+    trace: Operation | None = None
 
 
-class Components(TypedDict, total=False):
-    schemas: dict[str, dict]
-    responses: dict[str, dict]
-    parameters: dict[str, dict]
-    examples: dict[str, dict]
-    requestBodies: dict[str, dict]
-    headers: dict[str, dict]
-    securitySchemes: dict[str, SecurityScheme]
-    links: dict[str, dict]
-    callbacks: dict[str, dict]
-    pathItems: dict[str, dict]
+class Components(BaseModel):
+    schemas: dict[str, dict] | None = None
+    responses: dict[str, dict] | None = None
+    parameters: dict[str, dict] | None = None
+    examples: dict[str, dict] | None = None
+    request_bodies: dict[str, dict] | None = Field(default=None, serialization_alias="requestBodies")
+    headers: dict[str, dict] | None = None
+    security_schemes: dict[str, SecurityScheme] | None = Field(default=None, serialization_alias="securitySchemes")
+    links: dict[str, dict] | None = None
+    callbacks: dict[str, dict] | None = None
+    path_items: dict[str, dict] | None = Field(default=None, serialization_alias="pathItems")
 
 
-class OpenApiSpecification(TypedDict, total=False):
-    openapi: Required[str]
-    info: Required[Info]
-    paths: Required[dict[str, PathItem]]
-    servers: list[Server]
-    components: Components
-    security: list[SecurityRequirement]
+class OpenApiSpecification(BaseModel):
+    openapi: str
+    info: Info
+    paths: dict[str, PathItem]
+    servers: list[Server] | None = None
+    components: Components | None = None
+    security: list[SecurityRequirement] | None = None

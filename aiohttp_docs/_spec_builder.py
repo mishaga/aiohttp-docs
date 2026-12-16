@@ -13,6 +13,7 @@ from ._enums import ParameterType
 from ._inner_models import RouteInfo
 from ._spec_models import (
     Components,
+    Example,
     Info,
     OpenApiSpecification,
     Operation,
@@ -28,8 +29,8 @@ def rewrite_defs_refs[T](obj: T) -> T:
     """Recursively rewrite $ref paths from #/$defs/ to #/components/schemas/."""
     if isinstance(obj, dict):
         return {
-            k: v.replace('#/$defs/', '#/components/schemas/')
-            if k == '$ref' and isinstance(v, str)
+            k: v.replace("#/$defs/", "#/components/schemas/")
+            if k == "$ref" and isinstance(v, str)
             else rewrite_defs_refs(v)
             for k, v in obj.items()
         }
@@ -53,7 +54,7 @@ class SchemaCollector:
             schema = model_class.model_json_schema()
             self._extract_defs(schema)
             self.schemas[name] = rewrite_defs_refs(schema)
-        return {'$ref': f'#/components/schemas/{name}'}
+        return {"$ref": f"#/components/schemas/{name}"}
 
     def process_parameter(self, model_class: type[BaseModel]) -> dict:
         """Process a model schema for field extraction: extract $defs and rewrite refs.
@@ -67,7 +68,7 @@ class SchemaCollector:
 
     def _extract_defs(self, schema: dict) -> None:
         """Extract $defs from a schema and add them to collected schemas."""
-        defs = schema.pop('$defs', {})
+        defs = schema.pop("$defs", {})
         for def_name, def_schema in defs.items():
             if def_name not in self.schemas:
                 self.schemas[def_name] = rewrite_defs_refs(def_schema)
@@ -89,7 +90,7 @@ def build_openapi_spec(
         for route_info in extract_route_info(route, collector):
             if route_info.path not in paths:
                 paths[route_info.path] = PathItem()
-            paths[route_info.path][route_info.method.lower()] = route_info.operation
+            setattr(paths[route_info.path], route_info.method.lower(), route_info.operation)
 
     spec = OpenApiSpecification(
         openapi=OPENAPI_SPEC_VERSION,
@@ -98,21 +99,18 @@ def build_openapi_spec(
     )
 
     if servers:
-        spec['servers'] = servers
+        spec.servers = servers
 
-    components = Components()
-
-    if collector.schemas:
-        components['schemas'] = collector.schemas
-
-    if security_schemes:
-        components['securitySchemes'] = security_schemes
-
-    if components:
-        spec['components'] = components
+    if collector.schemas or security_schemes:
+        components = Components()
+        if collector.schemas:
+            components.schemas = collector.schemas
+        if security_schemes:
+            components.security_schemes = security_schemes
+        spec.components = components
 
     if security:
-        spec['security'] = security
+        spec.security = security
 
     return spec
 
@@ -153,38 +151,38 @@ def extract_operation(
     docs_data: ApiEndpoint = getattr(handler, DOCS_ATTR_NAME)
     parameters = get_parameters(docs_data=docs_data, collector=collector)
 
-    operation: Operation = {}
+    operation = Operation()
 
-    if 'tags' in docs_data:
-        operation['tags'] = docs_data['tags']
+    if "tags" in docs_data:
+        operation.tags = docs_data["tags"]
 
-    if 'summary' in docs_data:
-        operation['summary'] = docs_data['summary']
+    if "summary" in docs_data:
+        operation.summary = docs_data["summary"]
 
-    if 'description' in docs_data:
-        operation['description'] = docs_data['description']
+    if "description" in docs_data:
+        operation.description = docs_data["description"]
     else:
         docstring = inspect.getdoc(handler)
         if docstring:
-            operation['description'] = docstring
+            operation.description = docstring
 
-    if 'deprecated' in docs_data:
-        operation['deprecated'] = docs_data['deprecated']
-    elif hasattr(handler, '__deprecated__'):
-        operation['deprecated'] = True
+    if "deprecated" in docs_data:
+        operation.deprecated = docs_data["deprecated"]
+    elif hasattr(handler, "__deprecated__"):
+        operation.deprecated = True
 
     if parameters:
-        operation['parameters'] = parameters
+        operation.parameters = parameters
 
-    if 'body_model' in docs_data:
-        operation['requestBody'] = get_request_body(
-            model_class=docs_data['body_model'],
+    if "body_model" in docs_data:
+        operation.request_body = get_request_body(
+            model_class=docs_data["body_model"],
             required=True,
             collector=collector,
         )
 
-    if docs_data['response_models']:
-        operation['responses'] = get_responses(docs_data['response_models'], collector)
+    if docs_data["response_models"]:
+        operation.responses = get_responses(docs_data["response_models"], collector)
 
     return operation
 
@@ -204,17 +202,17 @@ def get_responses(
             response = Response(model=data)
 
         response_object: dict = {
-            'description': response.get('description', status_code.phrase),
+            "description": response.get("description", status_code.phrase),
         }
 
-        if 'model' in response:
-            response_object['content'] = {
-                'application/json': {
-                    'schema': collector.add_schema_model(response['model']),
+        if "model" in response:
+            response_object["content"] = {
+                "application/json": {
+                    "schema": collector.add_schema_model(response["model"]),
                 },
             }
 
-        responses[status_code.value] = response_object
+        responses[str(status_code.value)] = response_object
 
     return responses
 
@@ -226,10 +224,10 @@ def get_request_body(
     collector: SchemaCollector,
 ) -> dict:
     return {
-        'required': required,
-        'content': {
-            'application/json': {
-                'schema': collector.add_schema_model(model_class),
+        "required": required,
+        "content": {
+            "application/json": {
+                "schema": collector.add_schema_model(model_class),
             },
         },
     }
@@ -245,67 +243,72 @@ def get_parameter_by_type(
 
     for field_name, field_info in model_class.model_fields.items():
         schema_prop_name = field_info.alias or field_name
-        field_schema = schema['properties'][schema_prop_name]
-        field_schema.pop('description', None)
-        field_schema.pop('examples', None)
+        field_schema = schema["properties"][schema_prop_name]
+        field_schema.pop("description", None)
+        field_schema.pop("examples", None)
 
-        parameter: Parameter = {
-            'name': field_info.serialization_alias or field_name,
-            'in': parameter_type,
-            'required': field_info.is_required(),
-            'deprecated': bool(field_info.deprecated),
-            'schema': field_schema,
-        }
+        parameter = Parameter(
+            name=field_info.serialization_alias or field_name,
+            location=parameter_type,
+            required=field_info.is_required(),
+            deprecated=bool(field_info.deprecated),
+            schema=field_schema,
+        )
 
         if field_info.description:
-            parameter['description'] = field_info.description
+            parameter.description = field_info.description
 
         if field_info.examples:
-            examples = {}
-            for example in field_info.examples:
-                key = example.get('summary') or example.get('value') or example.get('description', '')
+            examples: dict[str, Example] = {}
+            for raw_example in field_info.examples:
+                example = raw_example if isinstance(raw_example, Example) else Example.model_validate(raw_example)
+                key = example.summary or example.value or example.description or ""
                 examples[key] = example
-            parameter['examples'] = examples
+            parameter.examples = examples
 
         properties.append(parameter)
 
     return properties
 
 
-def get_parameters(docs_data: ApiEndpoint, *, collector: SchemaCollector) -> list[Parameter]:
+def get_parameters(
+    docs_data: ApiEndpoint,
+    *,
+    collector: SchemaCollector,
+) -> list[Parameter]:
     parameters = []
 
-    if 'path_model' in docs_data:
+    if "path_model" in docs_data:
         parameters.extend(
             get_parameter_by_type(
-                model_class=docs_data['path_model'],
+                model_class=docs_data["path_model"],
                 parameter_type=ParameterType.PATH,
                 collector=collector,
             ),
         )
 
-    if 'query_model' in docs_data:
+    if "query_model" in docs_data:
         parameters.extend(
             get_parameter_by_type(
-                model_class=docs_data['query_model'],
+                model_class=docs_data["query_model"],
                 parameter_type=ParameterType.QUERY,
                 collector=collector,
             ),
         )
 
-    if 'header_model' in docs_data:
+    if "header_model" in docs_data:
         parameters.extend(
             get_parameter_by_type(
-                model_class=docs_data['header_model'],
+                model_class=docs_data["header_model"],
                 parameter_type=ParameterType.HEADER,
                 collector=collector,
             ),
         )
 
-    if 'cookie_model' in docs_data:
+    if "cookie_model" in docs_data:
         parameters.extend(
             get_parameter_by_type(
-                model_class=docs_data['cookie_model'],
+                model_class=docs_data["cookie_model"],
                 parameter_type=ParameterType.COOKIE,
                 collector=collector,
             ),
