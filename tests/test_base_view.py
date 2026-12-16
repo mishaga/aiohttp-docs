@@ -5,9 +5,10 @@ from aiohttp import web
 from aiohttp.test_utils import TestClient
 from pytest_aiohttp.plugin import AiohttpClient
 
-from aiohttp_docs import BaseView
+from aiohttp_docs import BaseView, HandlerArgument, InvalidRequestError
 from aiohttp_docs._error_models import ValidationErrorResponse
-from tests.base_views import BrokenView, ChildView, EchoView, FilterView, StatusView
+from tests.base_views import BrokenView, ChildView, EchoView, FilterView, ProtectedView, StatusView
+from tests.middlewares import invalid_request_middleware
 from tests.models import Simple
 
 REQUEST_ID = {"x-request-ID": "7"}
@@ -21,6 +22,7 @@ async def client(aiohttp_client: AiohttpClient) -> TestClient:
     app.router.add_view("/status/{user_id}", StatusView)
     app.router.add_view("/filter", FilterView)
     app.router.add_view("/broken", BrokenView)
+    app.router.add_view("/protected", ProtectedView)
     return await aiohttp_client(app)
 
 
@@ -158,6 +160,58 @@ async def test_invalid_request(
     assert error["loc"] == loc
     assert "secret" not in await response.text()
     ValidationErrorResponse.model_validate_json(await response.read(), strict=True, extra="forbid")
+
+
+@pytest.mark.parametrize(
+    ("url", "body", "argument", "loc"),
+    [
+        ("/users/abc", {"name": "John"}, HandlerArgument.PATH, ["user_id"]),
+        ("/users/5", {"name": "J"}, HandlerArgument.BODY, ["name"]),
+    ],
+)
+async def test_invalid_request_in_middleware(
+    aiohttp_client: AiohttpClient,
+    *,
+    url: str,
+    body: dict[str, str],
+    argument: HandlerArgument,
+    loc: list[str],
+) -> None:
+    app = web.Application(middlewares=[invalid_request_middleware])
+    app.router.add_view("/users/{user_id}", EchoView)
+    client = await aiohttp_client(app)
+
+    response = await client.post(url, json=body, headers=REQUEST_ID)
+
+    assert response.status == 422
+    assert await response.json() == {"argument": argument, "loc": loc}
+
+
+def test_invalid_request_error_is_bad_request() -> None:
+    assert issubclass(InvalidRequestError, web.HTTPBadRequest)  # middlewares which catch it keep working
+
+
+@pytest.mark.parametrize(
+    ("method", "headers", "body", "status"),
+    [
+        ("POST", {}, {"name": "John"}, 401),
+        ("POST", {}, {}, 401),  # access is checked before validation
+        ("GET", {}, {}, 405),  # and after the method
+        ("POST", {"Authorization": "1"}, {}, 400),
+        ("POST", {"Authorization": "1"}, {"name": "John"}, 200),
+    ],
+)
+async def test_check_access(
+    client: TestClient,
+    *,
+    method: str,
+    headers: dict[str, str],
+    body: dict[str, str],
+    status: int,
+) -> None:
+    response = await client.request(method, "/protected", headers=headers, json=body)
+
+    assert response.status == status
 
 
 async def test_method_not_allowed(client: TestClient) -> None:

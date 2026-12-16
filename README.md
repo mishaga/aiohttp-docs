@@ -85,6 +85,11 @@ Request models are described as Pydantic validates them, and response models as 
 fields and serialization aliases). If these schemas differ for one model, it appears in the specification twice:
 as `Model-Input` and `Model-Output`.
 
+`"default": null` is omitted from the schemas: `None` usually means that there is no value, and some generators of clients
+make fields with any default value required. Other default values are kept. To keep `null` for a field, set it explicitly:
+`Field(default=None, json_schema_extra={"default": None})`. To make all fields with default values required in responses,
+use `ConfigDict(json_schema_serialization_defaults_required=True)` in the model.
+
 ```python
 from http import HTTPStatus
 
@@ -386,7 +391,46 @@ If the data is invalid, the method is not called, and the response is `400 Bad R
 {"errors": [{"type": "missing", "loc": ["body", "name"], "msg": "Field required"}]}
 ```
 
-The original `ValidationError` is in `__cause__` of the raised `web.HTTPBadRequest`, so you can change the format in a middleware.
+To change the format, catch `InvalidRequestError` in a middleware. It is a subclass of `web.HTTPBadRequest`:
+`argument` is the invalid part of the request (`path`, `query`, `header`, `cookie` or `body`),
+and `validation_error` is the original `ValidationError` of Pydantic.
+
+```python
+from http import HTTPStatus
+
+from aiohttp import web
+from aiohttp.typedefs import Handler
+
+from aiohttp_docs import InvalidRequestError
+
+
+@web.middleware
+async def errors_middleware(request: web.Request, handler: Handler) -> web.StreamResponse:
+    try:
+        return await handler(request)
+    except InvalidRequestError as e:
+        message = f"Invalid {e.argument}: {e.validation_error.error_count()} error(s)"
+        return web.json_response({"message": message}, status=HTTPStatus.UNPROCESSABLE_ENTITY)
+```
+
+#### Access to `BaseView`
+
+Override `check_access()` to reject requests before their data is read and validated, for example in a common parent
+of your views. It isn't called for methods which the view doesn't have, the response to them is `405 Method Not Allowed`.
+
+```python
+from aiohttp import web
+
+from aiohttp_docs import BaseView
+
+
+class AuthorizedView(BaseView):
+    async def check_access(self) -> None:
+        if self.request.headers.get("Authorization") != "Bearer secret":
+            raise web.HTTPUnauthorized
+```
+
+It doesn't affect the documentation, describe `security` in `@docs()` or `setup_docs()`.
 
 #### Documentation of `BaseView`
 
