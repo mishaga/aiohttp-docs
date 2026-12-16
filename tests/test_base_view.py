@@ -7,7 +7,7 @@ from pytest_aiohttp.plugin import AiohttpClient
 
 from aiohttp_docs import BaseView
 from aiohttp_docs._error_models import ValidationErrorResponse
-from tests.base_views import BrokenView, ChildView, EchoView, StatusView
+from tests.base_views import BrokenView, ChildView, EchoView, FilterView, StatusView
 from tests.models import Simple
 
 REQUEST_ID = {"x-request-ID": "7"}
@@ -19,6 +19,7 @@ async def client(aiohttp_client: AiohttpClient) -> TestClient:
     app.router.add_view("/users/{user_id}", EchoView)
     app.router.add_view("/child/{user_id}", ChildView)
     app.router.add_view("/status/{user_id}", StatusView)
+    app.router.add_view("/filter", FilterView)
     app.router.add_view("/broken", BrokenView)
     return await aiohttp_client(app)
 
@@ -63,6 +64,28 @@ async def test_query(client: TestClient, params: str, field: str, expected: Any)
 
     assert response.status == 200
     assert (await response.json())["query"][field] == expected
+
+
+@pytest.mark.parametrize(
+    ("params", "field", "expected"),
+    [
+        ("json_ids=[1,2]", "json_ids", [1, 2]),
+        ("optional_json_ids=[1,2]", "optional_json_ids", [1, 2]),
+        ("numbers=1", "numbers", [1]),
+        ("numbers=1&numbers=2", "numbers", [1, 2]),
+    ],
+)
+async def test_query_with_special_collections(
+    client: TestClient,
+    *,
+    params: str,
+    field: str,
+    expected: list[int],
+) -> None:
+    response = await client.get(f"/filter?{params}")
+
+    assert response.status == 200, await response.text()
+    assert (await response.json())[field] == expected
 
 
 async def test_repeated_headers(client: TestClient) -> None:

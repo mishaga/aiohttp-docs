@@ -11,7 +11,7 @@ INFO = Info(title="Test", version="1")
 async def test_app_without_documented_routes(load_spec: SpecLoader) -> None:
     spec = await load_spec()
 
-    assert spec == {"openapi": "3.2.0", "info": {"title": "Test", "version": "1"}, "paths": {}}
+    assert spec == {"openapi": "3.2.1", "info": {"title": "Test", "version": "1"}, "paths": {}}
 
 
 async def test_field_names_match_specification(load_spec: SpecLoader) -> None:

@@ -1,6 +1,6 @@
 # aiohttp-docs
 
-Auto-generate [OpenAPI 3.2](https://spec.openapis.org/oas/v3.2.0) specification and
+Auto-generate [OpenAPI 3.2](https://spec.openapis.org/oas/v3.2.1) specification and
 [Swagger UI](https://swagger.io/open-source/swagger-ui/) documentation for
 [aiohttp](https://docs.aiohttp.org/) web servers.  
 Swagger version: <!-- SWAGGER_UI_VERSION_START -->[v5.36.0](https://github.com/swagger-api/swagger-ui/releases/tag/v5.36.0)<!-- SWAGGER_UI_VERSION_END -->
@@ -66,6 +66,8 @@ if __name__ == "__main__":
 ```
 
 After starting the server, open `http://localhost:8080/api/docs` to see the Swagger UI.
+
+Handlers wrapped in `functools.partial` are documented too, e.g. `partial(users_me, db=db)`.
 
 
 ## Examples
@@ -217,6 +219,13 @@ def main() -> None:
 if __name__ == "__main__":
     main()
 ```
+
+
+Path parameters which are not described in `path_model` or `parameters` are added to the documentation as strings,
+because OpenAPI requires all of them. Use `path_model` to set their types and descriptions.
+
+If a described path parameter is not in the path (e.g. `user_id` for `/users/{id}`), the app fails on startup. So a handler
+which is used for both `/users` and `/users/{user_id}` can't have one `path_model` for them.
 
 
 ### Class-based views
@@ -725,7 +734,7 @@ adds to `GET` routes, is not a problem: it has no `operationId` in the specifica
 These are requests which your server sends to its clients:
 
 - `Callback` is a result of a request to your API, pass it in `callbacks` of `@docs()`. Its `url` is usually
-  an [expression](https://spec.openapis.org/oas/v3.2.0#runtime-expressions) with data of this request
+  an [expression](https://spec.openapis.org/oas/v3.2.1#runtime-expressions) with data of this request
 - `Webhook` is sent on its own, pass it in `webhooks` of `setup_docs()`
 
 They have no handlers, so describe them in `endpoint`, it has the same fields as `@docs()`. The default `method` is `POST`.
@@ -989,4 +998,4 @@ if __name__ == "__main__":
 
 ## Documentation
 
-OpenAPI Specification: https://github.com/OAI/OpenAPI-Specification/blob/main/versions/3.2.0.md
+OpenAPI Specification: https://github.com/OAI/OpenAPI-Specification/blob/main/versions/3.2.1.md

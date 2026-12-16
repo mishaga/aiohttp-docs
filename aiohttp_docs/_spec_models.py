@@ -1,13 +1,13 @@
 """OpenAPI specification models.
 
-https://github.com/OAI/OpenAPI-Specification/blob/main/versions/3.2.0.md
+https://github.com/OAI/OpenAPI-Specification/blob/main/versions/3.2.1.md
 
 https://editor-next.swagger.io
 """
 
 from typing import Any, Self
 
-from pydantic import Field, model_validator
+from pydantic import Field, SerializerFunctionWrapHandler, model_serializer, model_validator
 
 from ._constants import SECURITY_SCHEME_REQUIRED_FIELDS
 from ._enums import ParameterType, SecuritySchemeIn, SecuritySchemeType
@@ -75,6 +75,14 @@ class Example(SpecBaseModel):
     description: str | None = None
     value: Any = None
     external_value: Any = Field(default=None, serialization_alias="externalValue")
+
+    @model_serializer(mode="wrap")
+    def keep_null_value(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """Fields with None are not rendered, but `null` is a valid value of an example if it is set explicitly."""
+        data = handler(self)
+        if self.value is None and self.external_value is None and "value" in self.model_fields_set:
+            data["value"] = None
+        return data
 
 
 class Parameter(SpecBaseModel):

@@ -57,7 +57,9 @@ async def test_body(operations: dict[str, Any]) -> None:
         "required": True,
         "content": {"application/json": {"schema": {"$ref": "#/components/schemas/UserBody"}}},
     }
-    assert "parameters" not in operations["post"]
+    assert operations["post"]["parameters"] == [  # it is in the path, but the method doesn't ask for it
+        {"name": "user_id", "in": "path", "required": True, "schema": {"type": "string"}},
+    ]
 
 
 @pytest.mark.parametrize(

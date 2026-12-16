@@ -1,15 +1,18 @@
 [project]
 name = "aiohttp-docs"
-version = "0.0.4"
+version = "0.0.5"
 description = "API documentation and view-controllers for aiohttp server based on Pydantic models"
 readme = "README.md"
 requires-python = ">=3.13"
 license = "MIT"
 license-files = ["LICENSE"]
-authors = [
-    { name = "Mikhail Shagov", email = "mishaga@me.com" },
+keywords = [
+    "aiohttp",
+    "pydantic",
+    "swagger",
+    "openapi",
+    "documentation",
 ]
-keywords = ["aiohttp", "pydantic", "swagger", "openapi", "documentation"]
 classifiers = [
     "Development Status :: 1 - Planning",
     "Programming Language :: Python",
@@ -23,31 +26,38 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
-    "aiohttp>=3.12.15,<4.0.0",
+    "aiohttp>=3.14.3,<4.0.0",
     "pydantic>=2.12.0,<3.0.0",
 ]
 
+[[project.authors]]
+name = "Mikhail Shagov"
+email = "mishaga@me.com"
 
 [dependency-groups]
 dev = [
-    "mypy>=1.17.1",
-    "pre-commit>=4.2.0",
-    "pytest>=8.3.5",
-    "pytest-aiohttp>=1.1.0",
-    "pytest-cov>=6.1.1",
-    "ruff>=0.15.12",
+    "mypy>=2.4.1",
+    "pre-commit>=4.7.0",
+    "pytest>=9.2.0",
+    "pytest-aiohttp>=1.1.1",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.7",
 ]
-
 
 [build-system]
 requires = ["uv_build>=0.13.15,<0.14"]
 build-backend = "uv_build"
 
-
 [tool.uv.build-backend]
 module-name = "aiohttp_docs"
 module-root = ""
 
+[tool.mypy]
+files = [
+    "aiohttp_docs",
+    "examples",
+    "tools",
+]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
@@ -55,19 +65,16 @@ asyncio_default_fixture_loop_scope = "function"
 filterwarnings = ["error"]
 testpaths = ["tests"]
 
-
 [tool.ruff]
 line-length = 120
 indent-width = 4
 target-version = "py313"
-
 
 [tool.ruff.format]
 quote-style = "double"
 indent-style = "space"
 skip-magic-trailing-comma = false
 line-ending = "lf"
-
 
 [tool.ruff.lint]
 select = ["ALL"]
@@ -78,10 +85,12 @@ ignore = [
     "CPY001",
 ]
 
-
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["D", "PLR2004", "S101"]
-
+"tests/**" = [
+    "D",
+    "PLR2004",
+    "S101",
+]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
