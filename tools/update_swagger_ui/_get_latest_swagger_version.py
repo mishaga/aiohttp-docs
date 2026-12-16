@@ -17,11 +17,11 @@ async def get_latest_swagger_version() -> str:
     try:
         version = await _get_latest_swagger_version()
     except (aiohttp.ClientResponseError, json.JSONDecodeError, KeyError) as e:
-        logger.exception('Failed to fetch latest release')
-        msg = f'Could not determine latest version: {e}'
+        logger.exception("Failed to fetch latest release")
+        msg = f"Could not determine latest version: {e}"
         raise ValueError(msg) from e
     else:
-        logger.info('Latest Swagger UI version: %s', version)
+        logger.info("Latest Swagger UI version: %s", version)
 
     return version
 
@@ -35,7 +35,7 @@ async def _get_latest_swagger_version() -> str:
     Raises:
         ValueError: If unable to get the latest version
     """
-    logger.info('Checking latest release from %s', SWAGGER_UI_LATEST_RELEASE_API_URL)
+    logger.info("Checking latest release from %s", SWAGGER_UI_LATEST_RELEASE_API_URL)
 
     async with (
         aiohttp.ClientSession() as session,
@@ -44,10 +44,10 @@ async def _get_latest_swagger_version() -> str:
         resp.raise_for_status()
         latest = await resp.json()
 
-    tag: str | None = latest.get('tag_name')
+    tag: str | None = latest.get("tag_name")
 
     if not tag:
-        msg = 'No tag found in GitHub API response'
+        msg = "No tag found in GitHub API response"
         raise ValueError(msg)
 
     return tag

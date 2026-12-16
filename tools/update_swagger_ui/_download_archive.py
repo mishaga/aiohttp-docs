@@ -18,16 +18,16 @@ async def download_archive(url: str, target_path: Path) -> None:
     Raises:
         ValueError: If download fails
     """
-    logger.info('Downloading archive from %s', url)
+    logger.info("Downloading archive from %s", url)
 
     try:
         await _download_archive(url, target_path)
     except (OSError, aiohttp.ClientResponseError) as e:
-        logger.exception('Failed to download %s', url)
-        msg = f'Download failed: {e}'
+        logger.exception("Failed to download %s", url)
+        msg = f"Download failed: {e}"
         raise ValueError(msg) from e
     else:
-        logger.info('Archive downloaded')
+        logger.info("Archive downloaded")
 
 
 async def _download_archive(url: str, target_path: Path) -> None:

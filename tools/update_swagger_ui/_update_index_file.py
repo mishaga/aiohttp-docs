@@ -11,6 +11,7 @@ INDEX_JAVASCRIPT: Final[str] = """
       // Begin Swagger UI call region
       window.ui = SwaggerUIBundle({
         url: "$path",
+        oauth2RedirectUrl: new URL("$static/oauth2-redirect.html", window.location.href).href,
         dom_id: '#swagger-ui',
         deepLinking: true,
         presets: [
@@ -39,11 +40,11 @@ def update_index_file(index_file_path: Path) -> None:
     try:
         _update_index_file(index_file_path)
     except (OSError, re.error) as e:
-        logger.exception('Failed to update index.html')
-        msg = f'Index.html update failed: {e}'
+        logger.exception("Failed to update index.html")
+        msg = f"Index.html update failed: {e}"
         raise ValueError(msg) from e
     else:
-        logger.info('Updated index.html file')
+        logger.info("Updated index.html file")
 
 
 def _update_index_file(index_file_path: Path) -> None:
@@ -56,14 +57,14 @@ def _update_index_file(index_file_path: Path) -> None:
     # Replace the Swagger init script
     content = re.sub(
         r'<script .*/swagger-initializer.js".*</script>',
-        f'<script>{INDEX_JAVASCRIPT}</script>',
+        f"<script>{INDEX_JAVASCRIPT}</script>",
         content,
     )
 
     # If that didn't work, try the window.onload approach
     if INDEX_JAVASCRIPT not in content:
         content = re.sub(
-            r'window.onload = function\(\) {.*};$',
+            r"window.onload = function\(\) {.*};$",
             INDEX_JAVASCRIPT,
             content,
             flags=re.MULTILINE | re.DOTALL,

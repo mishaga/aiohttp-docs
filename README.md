@@ -1,6 +1,6 @@
 # aiohttp-docs
 
-Auto-generate [OpenAPI 3.2](https://spec.openapis.org/oas/v3.2.1) specification and
+Auto-generate [OpenAPI 3.2](https://spec.openapis.org/oas/v3.2.0) specification and
 [Swagger UI](https://swagger.io/open-source/swagger-ui/) documentation for
 [aiohttp](https://docs.aiohttp.org/) web servers.  
 Swagger version: <!-- SWAGGER_UI_VERSION_START -->[v5.36.0](https://github.com/swagger-api/swagger-ui/releases/tag/v5.36.0)<!-- SWAGGER_UI_VERSION_END -->
@@ -54,7 +54,7 @@ def main() -> None:
             title="My API",
             version="0.1.0",
         ),
-        spec_url_path="/api/openapi.json",  # URL to for OpenAPI Specification
+        spec_url_path="/api/openapi.json",  # URL for OpenAPI Specification
         swagger_url_path="/api/docs",  # URL for Swagger
     )
 
@@ -70,12 +70,18 @@ After starting the server, open `http://localhost:8080/api/docs` to see the Swag
 
 ## Examples
 
+More runnable examples are in [examples](examples/README.md).
+
 
 ### Request body and response models
 
 Use `body_model` to describe the JSON request body.
 Use `response_models` to document possible responses — keys are HTTP status codes (as `int` or `HTTPStatus`),
 values are Pydantic models or `Response(model=..., description=...)` dicts.
+
+Request models are described as Pydantic validates them, and response models as Pydantic serializes them (with computed
+fields and serialization aliases). If these schemas differ for one model, it appears in the specification twice:
+as `Model-Input` and `Model-Output`.
 
 ```python
 from http import HTTPStatus
@@ -269,11 +275,11 @@ class ItemView(web.View):
         summary="Delete item",
         path_model=Item,
         response_models={
-            HTTPStatus.NO_CONTENT: Response(model=None, description="Item deleted"),
+            HTTPStatus.NO_CONTENT: Response(description="Item deleted"),
         },
     )
     async def delete(self) -> web.Response:
-        return web.json_response(status=HTTPStatus.NO_CONTENT)
+        return web.Response(status=HTTPStatus.NO_CONTENT)
 
 
 def main() -> None:
@@ -341,6 +347,116 @@ def main() -> None:
 if __name__ == "__main__":
     main()
 ```
+
+
+### Authorization (OAuth2)
+
+Describe security schemes in `security_schemes`, and list the required ones in `security`.
+For OAuth2 pass `flows` with one or more flows: `implicit`, `password`, `client_credentials`, `authorization_code`,
+`device_authorization`.
+
+```python
+from aiohttp import web
+
+from aiohttp_docs import (
+    Info,
+    OAuthAuthorizationCodeFlow,
+    OAuthFlows,
+    SecurityScheme,
+    SecuritySchemeType,
+    setup_docs,
+)
+
+
+def main() -> None:
+    app = web.Application()
+    setup_docs(
+        app,
+        info=Info(title="My API", version="0.1.0"),
+        security_schemes={
+            "OAuth2": SecurityScheme(
+                type=SecuritySchemeType.OAUTH2,
+                flows=OAuthFlows(
+                    authorization_code=OAuthAuthorizationCodeFlow(
+                        authorization_url="https://auth.example.com/authorize",
+                        token_url="https://auth.example.com/token",
+                        scopes={"users:read": "Read users"},
+                    ),
+                ),
+            ),
+        },
+        security=[{"OAuth2": ["users:read"]}],
+    )
+    web.run_app(app)
+
+
+if __name__ == "__main__":
+    main()
+```
+
+For the `implicit` and `authorization_code` flows to work in Swagger UI, allow this redirect URL in your OAuth2 provider:
+`https://<your-host>/static/swagger/oauth2-redirect.html` (it depends on `static_url_path`).
+
+
+### Security of individual endpoints
+
+`security` in `setup_docs()` applies to all endpoints. Pass `security` to `@docs()` to override it for one endpoint:
+
+- `security=[]` — the endpoint is public
+- `security=[{"Bearer": []}, {"Cookie": []}]` — any of the schemes is enough
+- `security=[{"Bearer": [], "Cookie": []}]` — all schemes are required
+- `security=[{}, {"Bearer": []}]` — authorization is optional
+
+```python
+from http import HTTPStatus
+
+from aiohttp import web
+from pydantic import BaseModel
+
+from aiohttp_docs import Info, SecurityScheme, SecuritySchemeType, docs, setup_docs
+
+
+class Status(BaseModel):
+    status: str
+
+
+@docs(
+    summary="Health check",
+    security=[],  # public, the global security is not applied
+    response_models={HTTPStatus.OK: Status},
+)
+async def health(_: web.Request) -> web.Response:
+    return web.json_response({"status": "ok"})
+
+
+@docs(
+    summary="Account status",  # the global security is applied
+    response_models={HTTPStatus.OK: Status},
+)
+async def account_status(_: web.Request) -> web.Response:
+    return web.json_response({"status": "active"})
+
+
+def main() -> None:
+    app = web.Application()
+    app.router.add_get("/health", health, allow_head=False)
+    app.router.add_get("/account/status", account_status, allow_head=False)
+    setup_docs(
+        app,
+        info=Info(title="My API", version="0.1.0"),
+        security_schemes={"Bearer": SecurityScheme(type=SecuritySchemeType.HTTP, scheme="bearer")},
+        security=[{"Bearer": []}],
+    )
+    web.run_app(app)
+
+
+if __name__ == "__main__":
+    main()
+```
+
+All scheme names must be defined in `security_schemes`, otherwise the app fails on startup.
+
+This only describes the API: the library doesn't check authorization, do it in your handlers or middlewares.
 
 
 ### Disabling docs in production

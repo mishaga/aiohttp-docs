@@ -3,6 +3,8 @@ from typing import Required, TypedDict
 
 from pydantic import BaseModel
 
+from ._spec_models import SecurityRequirement
+
 type Responses = dict[HTTPStatus | int, Response | type[BaseModel]]
 
 
@@ -16,6 +18,7 @@ class ApiEndpoint(TypedDict, total=False):
     summary: str
     description: str
     deprecated: bool
+    security: list[SecurityRequirement]  # overrides the global one, an empty list makes the endpoint public
     path_model: type[BaseModel]
     query_model: type[BaseModel]
     header_model: type[BaseModel]

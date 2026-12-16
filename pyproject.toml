@@ -49,6 +49,13 @@ module-name = "aiohttp_docs"
 module-root = ""
 
 
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = ["error"]
+testpaths = ["tests"]
+
+
 [tool.ruff]
 line-length = 120
 indent-width = 4
@@ -70,6 +77,10 @@ ignore = [
     "COM812",
     "CPY001",
 ]
+
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D", "PLR2004", "S101"]
 
 
 [tool.ruff.lint.pydocstyle]

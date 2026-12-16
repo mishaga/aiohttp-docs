@@ -1,0 +1,50 @@
+"""Helpers for documented parameters."""
+
+from typing import Any
+
+from pydantic import AliasChoices, AliasPath
+from pydantic.fields import FieldInfo
+
+from ._spec_models import Example
+
+
+def get_parameter_name(field_name: str, field_info: FieldInfo, properties: dict[str, dict]) -> str | None:
+    """Return the name by which the field is read from a request.
+
+    Returns None if the field is excluded from the schema (e.g. with `SkipJsonSchema`).
+    """
+    alias = field_info.validation_alias
+    candidates: list[Any] = alias.choices if isinstance(alias, AliasChoices) else [alias]
+    candidates = [c.path[0] if isinstance(c, AliasPath) and len(c.path) == 1 else c for c in candidates]
+
+    for name in (*candidates, field_name):
+        if isinstance(name, str) and name in properties:
+            return name
+
+    return None
+
+
+def get_parameter_examples(raw_examples: list[Any]) -> dict[str, Example]:
+    """Convert examples of a Pydantic field to named OpenAPI examples."""
+    examples: dict[str, Example] = {}
+
+    for index, raw_example in enumerate(raw_examples, start=1):
+        if isinstance(raw_example, Example):
+            example = raw_example
+        elif isinstance(raw_example, dict) and raw_example and raw_example.keys() <= Example.model_fields.keys():
+            example = Example.model_validate(raw_example)
+        else:
+            example = Example(value=raw_example)
+
+        if example.summary:
+            name = example.summary
+        elif example.value is not None:
+            name = str(example.value)
+        else:
+            name = example.description or f"Example {index}"
+
+        if name in examples:
+            name = f"{name} ({index})"
+        examples[name] = example
+
+    return examples

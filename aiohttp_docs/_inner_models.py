@@ -1,11 +1,10 @@
 from dataclasses import dataclass
-from http import HTTPMethod
 
-from ._spec_models import Operation
+from aiohttp.typedefs import Handler
 
 
 @dataclass(slots=True, kw_only=True)
 class RouteInfo:
-    method: HTTPMethod
+    method: str
     path: str
-    operation: Operation
+    handler: Handler

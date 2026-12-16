@@ -1,19 +1,22 @@
 import inspect
 from collections.abc import Generator
-from http import HTTPMethod, HTTPStatus
+from http import HTTPMethod
 
-from aiohttp import web
+from aiohttp import hdrs, web
 from aiohttp.typedefs import Handler
 from aiohttp.web_urldispatcher import AbstractRoute
 from pydantic import BaseModel
 
-from ._constants import DOCS_ATTR_NAME, OPENAPI_SPEC_VERSION
-from ._doc_models import ApiEndpoint, Response, Responses
+from ._constants import DOCS_ATTR_NAME, OPENAPI_SPEC_VERSION, PATH_ITEM_METHODS
+from ._doc_models import ApiEndpoint, Responses
 from ._enums import ParameterType
 from ._inner_models import RouteInfo
+from ._parameter_helpers import get_parameter_examples, get_parameter_name
+from ._response_helpers import get_status_description, normalize_response
+from ._schema_collector import SchemaCollector
+from ._security_helpers import validate_security_names
 from ._spec_models import (
     Components,
-    Example,
     Info,
     OpenApiSpecification,
     Operation,
@@ -25,55 +28,6 @@ from ._spec_models import (
 )
 
 
-def rewrite_defs_refs[T](obj: T) -> T:
-    """Recursively rewrite $ref paths from #/$defs/ to #/components/schemas/."""
-    if isinstance(obj, dict):
-        return {
-            k: v.replace("#/$defs/", "#/components/schemas/")
-            if k == "$ref" and isinstance(v, str)
-            else rewrite_defs_refs(v)
-            for k, v in obj.items()
-        }
-
-    if isinstance(obj, list):
-        return [rewrite_defs_refs(item) for item in obj]
-
-    return obj
-
-
-class SchemaCollector:
-    """Collects Pydantic model schemas for the OpenAPI components/schemas section."""
-
-    def __init__(self) -> None:
-        self.schemas: dict[str, dict] = {}
-
-    def add_schema_model(self, model_class: type[BaseModel]) -> dict:
-        """Add a model to components/schemas and return a $ref dict."""
-        name = model_class.__name__
-        if name not in self.schemas:
-            schema = model_class.model_json_schema()
-            self._extract_defs(schema)
-            self.schemas[name] = rewrite_defs_refs(schema)
-        return {"$ref": f"#/components/schemas/{name}"}
-
-    def process_parameter(self, model_class: type[BaseModel]) -> dict:
-        """Process a model schema for field extraction: extract $defs and rewrite refs.
-
-        Used for parameter models where individual field schemas are needed,
-        but the model itself should not appear in components/schemas.
-        """
-        schema = model_class.model_json_schema()
-        self._extract_defs(schema)
-        return rewrite_defs_refs(schema)
-
-    def _extract_defs(self, schema: dict) -> None:
-        """Extract $defs from a schema and add them to collected schemas."""
-        defs = schema.pop("$defs", {})
-        for def_name, def_schema in defs.items():
-            if def_name not in self.schemas:
-                self.schemas[def_name] = rewrite_defs_refs(def_schema)
-
-
 def build_openapi_spec(
     app: web.Application,
     *,
@@ -82,15 +36,18 @@ def build_openapi_spec(
     security_schemes: dict[str, SecurityScheme] | None = None,
     security: list[SecurityRequirement] | None = None,
 ) -> OpenApiSpecification:
-    """Build OpenAPI 3.1 specification from application routes."""
+    """Build OpenAPI 3.2 specification from application routes."""
     paths: dict[str, PathItem] = {}
-    collector = SchemaCollector()
+    routes = [route_info for route in app.router.routes() for route_info in extract_route_info(route)]
+    validate_security_names(routes, security=security, defined_names=security_schemes or {})
+    collector = SchemaCollector(getattr(route_info.handler, DOCS_ATTR_NAME) for route_info in routes)
 
-    for route in app.router.routes():
-        for route_info in extract_route_info(route, collector):
-            if route_info.path not in paths:
-                paths[route_info.path] = PathItem()
-            setattr(paths[route_info.path], route_info.method.lower(), route_info.operation)
+    for route_info in routes:
+        add_operation(
+            path_item=paths.setdefault(route_info.path, PathItem()),
+            method=route_info.method,
+            operation=extract_operation(route_info.handler, collector),
+        )
 
     spec = OpenApiSpecification(
         openapi=OPENAPI_SPEC_VERSION,
@@ -115,32 +72,34 @@ def build_openapi_spec(
     return spec
 
 
-def extract_route_info(
-    route: AbstractRoute,
-    collector: SchemaCollector,
-) -> Generator[RouteInfo]:
-    if inspect.isfunction(route.handler) and hasattr(route.handler, DOCS_ATTR_NAME):
-        method = HTTPMethod(route.method)
-        path = route.resource.canonical
-        operation = extract_operation(route.handler, collector)
-        yield RouteInfo(
-            method=method,
-            path=path,
-            operation=operation,
-        )
+def extract_route_info(route: AbstractRoute) -> Generator[RouteInfo]:
+    """Find documented handlers of the route."""
+    if route.resource is None:
+        return
 
-    elif inspect.isclass(route.handler):
-        for m in HTTPMethod:
-            method = HTTPMethod(m)
+    path = route.resource.canonical
+    is_any_method = route.method == hdrs.METH_ANY
+
+    if inspect.isclass(route.handler):
+        for method in HTTPMethod if is_any_method else (route.method,):
             handler = getattr(route.handler, method.lower(), None)
-            if handler and hasattr(handler, DOCS_ATTR_NAME):
-                path = route.resource.canonical
-                operation = extract_operation(handler, collector)
-                yield RouteInfo(
-                    method=method,
-                    path=path,
-                    operation=operation,
-                )
+            if handler is not None and hasattr(handler, DOCS_ATTR_NAME):
+                yield RouteInfo(method=method, path=path, handler=handler)
+
+    elif hasattr(route.handler, DOCS_ATTR_NAME):
+        for method in PATH_ITEM_METHODS if is_any_method else (route.method,):
+            yield RouteInfo(method=method, path=path, handler=route.handler)
+
+
+def add_operation(path_item: PathItem, method: str, operation: Operation) -> None:
+    """Add an operation to the path item."""
+    if method in PATH_ITEM_METHODS:
+        setattr(path_item, method.lower(), operation)
+    else:
+        path_item.additional_operations = {
+            **(path_item.additional_operations or {}),
+            method: operation,
+        }
 
 
 def extract_operation(
@@ -184,6 +143,9 @@ def extract_operation(
     if docs_data["response_models"]:
         operation.responses = get_responses(docs_data["response_models"], collector)
 
+    # None means that the global security is applied, and an empty list removes it
+    operation.security = docs_data.get("security")
+
     return operation
 
 
@@ -194,25 +156,20 @@ def get_responses(
     responses = {}
 
     for status_code, data in response_models.items():
-        if not isinstance(status_code, HTTPStatus):
-            status_code = HTTPStatus(status_code)  # noqa: PLW2901
-
-        response = data
-        if inspect.isclass(data) and issubclass(data, BaseModel):
-            response = Response(model=data)
-
+        response = normalize_response(data)
         response_object: dict = {
-            "description": response.get("description", status_code.phrase),
+            "description": response.get("description", get_status_description(status_code)),
         }
 
-        if "model" in response:
+        model_class = response.get("model")
+        if model_class:
             response_object["content"] = {
                 "application/json": {
-                    "schema": collector.add_schema_model(response["model"]),
+                    "schema": collector.get_response_schema(model_class),
                 },
             }
 
-        responses[str(status_code.value)] = response_object
+        responses[str(int(status_code))] = response_object
 
     return responses
 
@@ -227,7 +184,7 @@ def get_request_body(
         "required": required,
         "content": {
             "application/json": {
-                "schema": collector.add_schema_model(model_class),
+                "schema": collector.get_body_schema(model_class),
             },
         },
     }
@@ -238,37 +195,31 @@ def get_parameter_by_type(
     parameter_type: ParameterType,
     collector: SchemaCollector,
 ) -> list[Parameter]:
-    schema = collector.process_parameter(model_class)
-    properties = []
+    properties = collector.get_parameter_schema(model_class).get("properties", {})
+    parameters = []
 
     for field_name, field_info in model_class.model_fields.items():
-        schema_prop_name = field_info.alias or field_name
-        field_schema = schema["properties"][schema_prop_name]
-        field_schema.pop("description", None)
-        field_schema.pop("examples", None)
+        name = get_parameter_name(field_name, field_info, properties)
+        if name is None:
+            continue
 
         parameter = Parameter(
-            name=field_info.serialization_alias or field_name,
+            name=name,
             location=parameter_type,
-            required=field_info.is_required(),
+            required=parameter_type == ParameterType.PATH or field_info.is_required(),
             deprecated=bool(field_info.deprecated),
-            schema=field_schema,
+            schema_={k: v for k, v in properties[name].items() if k not in {"description", "examples"}},
         )
 
         if field_info.description:
             parameter.description = field_info.description
 
         if field_info.examples:
-            examples: dict[str, Example] = {}
-            for raw_example in field_info.examples:
-                example = raw_example if isinstance(raw_example, Example) else Example.model_validate(raw_example)
-                key = example.summary or example.value or example.description or ""
-                examples[key] = example
-            parameter.examples = examples
+            parameter.examples = get_parameter_examples(field_info.examples)
 
-        properties.append(parameter)
+        parameters.append(parameter)
 
-    return properties
+    return parameters
 
 
 def get_parameters(
