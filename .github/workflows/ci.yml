@@ -56,4 +56,4 @@ jobs:
         run: uv sync --locked
 
       - name: Run tests
-        run: uv run pytest -p no:warnings --cov=aiohttp_docs
+        run: uv run pytest --cov=aiohttp_docs
