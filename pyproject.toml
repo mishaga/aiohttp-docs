@@ -1,6 +1,6 @@
 [project]
 name = "aiohttp-docs"
-version = "0.0.2"
+version = "0.0.3"
 description = "API documentation and view-controllers for aiohttp server based on Pydantic models"
 readme = "README.md"
 requires-python = ">=3.13"
