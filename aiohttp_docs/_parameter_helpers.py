@@ -8,17 +8,21 @@ from pydantic.fields import FieldInfo
 from ._spec_models import Example
 
 
+def get_alias_names(field_info: FieldInfo) -> list[str]:
+    """Return all aliases by which the field can be read from a request."""
+    alias = field_info.validation_alias
+    candidates: list[Any] = alias.choices if isinstance(alias, AliasChoices) else [alias]
+    candidates = [c.path[0] if isinstance(c, AliasPath) and len(c.path) == 1 else c for c in candidates]
+    return [name for name in candidates if isinstance(name, str)]
+
+
 def get_parameter_name(field_name: str, field_info: FieldInfo, properties: dict[str, dict]) -> str | None:
     """Return the name by which the field is read from a request.
 
     Returns None if the field is excluded from the schema (e.g. with `SkipJsonSchema`).
     """
-    alias = field_info.validation_alias
-    candidates: list[Any] = alias.choices if isinstance(alias, AliasChoices) else [alias]
-    candidates = [c.path[0] if isinstance(c, AliasPath) and len(c.path) == 1 else c for c in candidates]
-
-    for name in (*candidates, field_name):
-        if isinstance(name, str) and name in properties:
+    for name in (*get_alias_names(field_info), field_name):
+        if name in properties:
             return name
 
     return None

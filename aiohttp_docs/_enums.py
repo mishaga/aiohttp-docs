@@ -13,6 +13,16 @@ class ParameterType(StrEnum):
     COOKIE = "cookie"
 
 
+class HandlerArgument(StrEnum):
+    """Arguments which `BaseView` can pass to a handler, in the order they are validated."""
+
+    PATH = "path"
+    QUERY = "query"
+    HEADER = "header"
+    COOKIE = "cookie"
+    BODY = "body"
+
+
 class SecuritySchemeIn(StrEnum):
     QUERY = "query"
     HEADER = "header"

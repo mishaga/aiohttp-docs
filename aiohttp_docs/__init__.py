@@ -1,5 +1,6 @@
 """aiohttp docs."""
 
+from ._base_view import BaseView
 from ._decorator import docs
 from ._doc_models import ApiEndpoint, Response, Responses
 from ._enums import SecuritySchemeIn, SecuritySchemeType, SwaggerLayout
@@ -27,6 +28,7 @@ from ._spec_models import (
 
 __all__ = (
     "ApiEndpoint",
+    "BaseView",
     "Components",
     "Contact",
     "Example",

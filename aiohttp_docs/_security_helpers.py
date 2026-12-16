@@ -3,7 +3,7 @@
 import re
 from collections.abc import Collection, Iterable
 
-from ._constants import COMPONENT_NAME_PATTERN, DOCS_ATTR_NAME
+from ._constants import COMPONENT_NAME_PATTERN
 from ._inner_models import RouteInfo
 from ._spec_models import SecurityRequirement
 
@@ -17,8 +17,7 @@ def validate_security_names(
     """Raise ValueError if security requirements refer to schemes which are not in `security_schemes`."""
     requirements = {"setup_docs()": security or []}
     for route in routes:
-        docs_data = getattr(route.handler, DOCS_ATTR_NAME)
-        requirements[f"{route.method} {route.path}"] = docs_data.get("security") or []
+        requirements[f"{route.method} {route.path}"] = route.docs.get("security") or []
 
     errors = [
         f"{source}: {name}"

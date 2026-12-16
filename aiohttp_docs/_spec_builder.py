@@ -3,16 +3,17 @@ from collections.abc import Generator
 from http import HTTPMethod
 
 from aiohttp import hdrs, web
-from aiohttp.typedefs import Handler
 from aiohttp.web_urldispatcher import AbstractRoute
 from pydantic import BaseModel
 
+from ._base_view import BaseView
 from ._constants import DOCS_ATTR_NAME, OPENAPI_SPEC_VERSION, PATH_ITEM_METHODS
-from ._doc_models import ApiEndpoint, Responses
+from ._doc_models import ApiEndpoint
 from ._enums import ParameterType
-from ._inner_models import RouteInfo
+from ._inner_models import ResponseInfo, RouteInfo
 from ._parameter_helpers import get_parameter_examples, get_parameter_name
-from ._response_helpers import get_status_description, normalize_response
+from ._response_helpers import get_status_description
+from ._route_helpers import get_base_view_route_info, get_route_info
 from ._schema_collector import SchemaCollector
 from ._security_helpers import validate_security_names
 from ._spec_models import (
@@ -40,13 +41,13 @@ def build_openapi_spec(
     paths: dict[str, PathItem] = {}
     routes = [route_info for route in app.router.routes() for route_info in extract_route_info(route)]
     validate_security_names(routes, security=security, defined_names=security_schemes or {})
-    collector = SchemaCollector(getattr(route_info.handler, DOCS_ATTR_NAME) for route_info in routes)
+    collector = SchemaCollector(routes)
 
     for route_info in routes:
         add_operation(
             path_item=paths.setdefault(route_info.path, PathItem()),
             method=route_info.method,
-            operation=extract_operation(route_info.handler, collector),
+            operation=extract_operation(route_info, collector),
         )
 
     spec = OpenApiSpecification(
@@ -83,12 +84,18 @@ def extract_route_info(route: AbstractRoute) -> Generator[RouteInfo]:
     if inspect.isclass(route.handler):
         for method in HTTPMethod if is_any_method else (route.method,):
             handler = getattr(route.handler, method.lower(), None)
-            if handler is not None and hasattr(handler, DOCS_ATTR_NAME):
-                yield RouteInfo(method=method, path=path, handler=handler)
+            if handler is None:
+                continue
+            if issubclass(route.handler, BaseView):
+                # the other methods are not allowed by the view
+                if method in route.handler._argument_models:  # noqa: SLF001
+                    yield get_base_view_route_info(method=method, path=path, handler=handler, view=route.handler)
+            elif hasattr(handler, DOCS_ATTR_NAME):
+                yield get_route_info(method=method, path=path, handler=handler)
 
     elif hasattr(route.handler, DOCS_ATTR_NAME):
         for method in PATH_ITEM_METHODS if is_any_method else (route.method,):
-            yield RouteInfo(method=method, path=path, handler=route.handler)
+            yield get_route_info(method=method, path=path, handler=route.handler)
 
 
 def add_operation(path_item: PathItem, method: str, operation: Operation) -> None:
@@ -103,11 +110,11 @@ def add_operation(path_item: PathItem, method: str, operation: Operation) -> Non
 
 
 def extract_operation(
-    handler: Handler,
+    route_info: RouteInfo,
     collector: SchemaCollector,
 ) -> Operation:
     """Extract OpenAPI path information from a documented route."""
-    docs_data: ApiEndpoint = getattr(handler, DOCS_ATTR_NAME)
+    docs_data = route_info.docs
     parameters = get_parameters(docs_data=docs_data, collector=collector)
 
     operation = Operation()
@@ -121,13 +128,13 @@ def extract_operation(
     if "description" in docs_data:
         operation.description = docs_data["description"]
     else:
-        docstring = inspect.getdoc(handler)
+        docstring = inspect.getdoc(route_info.handler)
         if docstring:
             operation.description = docstring
 
     if "deprecated" in docs_data:
         operation.deprecated = docs_data["deprecated"]
-    elif hasattr(handler, "__deprecated__"):
+    elif hasattr(route_info.handler, "__deprecated__"):
         operation.deprecated = True
 
     if parameters:
@@ -140,8 +147,8 @@ def extract_operation(
             collector=collector,
         )
 
-    if docs_data["response_models"]:
-        operation.responses = get_responses(docs_data["response_models"], collector)
+    if route_info.responses:
+        operation.responses = get_responses(route_info.responses, collector)
 
     # None means that the global security is applied, and an empty list removes it
     operation.security = docs_data.get("security")
@@ -150,26 +157,27 @@ def extract_operation(
 
 
 def get_responses(
-    response_models: Responses,
+    response_infos: dict[int, ResponseInfo],
     collector: SchemaCollector,
 ) -> dict[str, dict]:
     responses = {}
 
-    for status_code, data in response_models.items():
-        response = normalize_response(data)
+    for status_code, response in response_infos.items():
         response_object: dict = {
-            "description": response.get("description", get_status_description(status_code)),
+            "description": get_status_description(status_code)
+            if response.description is None
+            else response.description,
         }
 
-        model_class = response.get("model")
-        if model_class:
+        if response.models:
+            schemas = [collector.get_response_schema(model_class) for model_class in response.models]
             response_object["content"] = {
                 "application/json": {
-                    "schema": collector.get_response_schema(model_class),
+                    "schema": schemas[0] if len(schemas) == 1 else {"anyOf": schemas},
                 },
             }
 
-        responses[str(int(status_code))] = response_object
+        responses[str(status_code)] = response_object
 
     return responses
 

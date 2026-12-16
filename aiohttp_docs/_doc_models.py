@@ -1,5 +1,5 @@
 from http import HTTPStatus
-from typing import Required, TypedDict
+from typing import TypedDict
 
 from pydantic import BaseModel
 
@@ -24,4 +24,4 @@ class ApiEndpoint(TypedDict, total=False):
     header_model: type[BaseModel]
     cookie_model: type[BaseModel]
     body_model: type[BaseModel]
-    response_models: Required[Responses]
+    response_models: Responses

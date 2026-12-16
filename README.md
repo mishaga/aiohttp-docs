@@ -294,6 +294,167 @@ if __name__ == "__main__":
 ```
 
 
+### BaseView: Pydantic models instead of requests and responses
+
+Methods of `BaseView` declare what they need from a request, and return a Pydantic model, which is serialized to JSON
+(by alias).
+
+```python
+from datetime import UTC, datetime
+from http import HTTPStatus
+from typing import Literal
+
+from aiohttp import web
+from pydantic import BaseModel, RootModel
+
+from aiohttp_docs import BaseView, Info, setup_docs
+
+
+class UserFilters(BaseModel):
+    ids: list[int] = []  # ?ids=1&ids=2
+    name: str | None = None
+
+
+class UserCreate(BaseModel):
+    name: str
+
+
+class User(BaseModel):
+    id: int
+    name: str
+    created_at: datetime
+
+
+class Users(RootModel[list[User]]):
+    pass
+
+
+class UsersView(BaseView):
+    async def get(self, query: UserFilters) -> Users:
+        return Users([User(id=user_id, name="John", created_at=datetime.now(tz=UTC)) for user_id in query.ids])
+
+    async def post(self, body: UserCreate) -> tuple[User, Literal[HTTPStatus.CREATED]]:
+        return User(id=1, name=body.name, created_at=datetime.now(tz=UTC)), HTTPStatus.CREATED
+
+    async def delete(self) -> web.Response:
+        return web.Response(status=HTTPStatus.NO_CONTENT)
+
+
+def main() -> None:
+    app = web.Application()
+    app.router.add_view("/users", UsersView)
+    setup_docs(app, info=Info(title="My API", version="0.1.0"))
+    web.run_app(app)
+
+
+if __name__ == "__main__":
+    main()
+```
+
+| Argument | Source |
+|---|---|
+| `path` | Path parameters |
+| `query` | Query string |
+| `header` | Headers described in the model, names are case-insensitive: `Field(alias="X-Request-Id")` |
+| `cookie` | Cookies |
+| `body` | JSON body |
+
+All arguments are optional: if a method doesn't declare an argument, it is not read from the request.
+The request itself is available as `self.request`. Unknown arguments raise `TypeError` when the class is created.
+
+| Returned value | Response |
+|---|---|
+| `model` | JSON with the status `200 OK` |
+| `model, status` | JSON with the given status |
+| `web.Response` | Returned as is, use it to set headers or to return an empty response |
+
+If a method has several responses, list them in the annotation:
+`-> User | tuple[Error, Literal[HTTPStatus.NOT_FOUND]]`.
+
+If the data is invalid, the method is not called, and the response is `400 Bad Request`:
+
+```json
+{"errors": [{"type": "missing", "loc": ["body", "name"], "msg": "Field required"}]}
+```
+
+The original `ValidationError` is in `__cause__` of the raised `web.HTTPBadRequest`, so you can change the format in a middleware.
+
+#### Documentation of `BaseView`
+
+All methods of `BaseView` are documented by their annotations, even without `@docs()`: arguments become parameters and
+a request body, returned models become responses, and a docstring becomes a description.
+
+| Annotation | Documented response |
+|---|---|
+| `User` | `200` |
+| `tuple[User, Literal[HTTPStatus.CREATED]]` | `201` |
+| `User \| tuple[Error, Literal[404, 409]]` | `200`, `404` and `409` |
+| `User \| Admin` | `200` with any of the models |
+| `tuple[User, HTTPStatus]`, `web.Response` | None, as the status is unknown |
+
+Type aliases work too, for example `type Created[T] = tuple[T, Literal[HTTPStatus.CREATED]]` and `-> Created[User]`.
+
+Use `@docs()` to add what the annotations don't describe. It takes precedence over them, and its `response_models`
+are added to the annotated ones, so a response with a known status needs only a description:
+
+```python
+from http import HTTPStatus
+from typing import Literal
+
+from aiohttp import web
+from pydantic import BaseModel
+
+from aiohttp_docs import BaseView, Response, docs
+
+
+class UserPath(BaseModel):
+    user_id: int
+
+
+class User(BaseModel):
+    id: int
+
+
+class UserView(BaseView):
+    @docs(
+        tags=["Users"],
+        summary="Create a user",
+        response_models={
+            HTTPStatus.CREATED: Response(description="User created"),  # the model is taken from the annotation
+            HTTPStatus.CONFLICT: Response(description="User already exists"),
+        },
+    )
+    async def put(self, path: UserPath) -> tuple[User, Literal[HTTPStatus.CREATED]]:
+        if path.user_id == 1:
+            raise web.HTTPConflict
+        return User(id=path.user_id), HTTPStatus.CREATED
+```
+
+The `400 Bad Request` response for invalid data is added to all methods which have arguments. If you change this response
+in a middleware, override the class method `get_invalid_request_responses()`, for example in a common parent of your views.
+It affects only the documentation. Return an empty dict to remove the response from it.
+
+```python
+from http import HTTPStatus
+
+from pydantic import BaseModel
+
+from aiohttp_docs import BaseView, Response, Responses
+
+
+class ErrorResponse(BaseModel):
+    message: str
+
+
+class MyBaseView(BaseView):
+    @classmethod
+    def get_invalid_request_responses(cls) -> Responses:
+        return {HTTPStatus.UNPROCESSABLE_ENTITY: Response(model=ErrorResponse, description="Invalid data")}
+```
+
+To change the response of one method, describe it in `response_models` of `@docs()`.
+
+
 ### Deprecating endpoints
 
 Mark an endpoint as deprecated explicitly via the decorator or by using the standard `@deprecated` decorator from `warnings`.
@@ -504,10 +665,6 @@ Version 1:
 - tags
 - webhooks
 - externalDocs
-
-Version 2:
-
-- Automatic validation of the body, response, query, path etc (based on annotations)
 
 ## Documentation
 

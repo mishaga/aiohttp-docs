@@ -4,8 +4,7 @@ from pydantic import BaseModel
 from pydantic.json_schema import JsonSchemaMode, models_json_schema
 
 from ._constants import SCHEMA_REF_PREFIX
-from ._doc_models import ApiEndpoint
-from ._response_helpers import normalize_response
+from ._inner_models import RouteInfo
 from ._schema_helpers import filter_reachable_schemas
 
 
@@ -16,12 +15,13 @@ class SchemaCollector:
     and to the input and output versions of one model if they differ.
     """
 
-    def __init__(self, endpoints: Iterable[ApiEndpoint]) -> None:
+    def __init__(self, routes: Iterable[RouteInfo]) -> None:
         # dicts are used as ordered sets
         component_models: dict[tuple[type[BaseModel], JsonSchemaMode], None] = {}
         parameter_models: dict[tuple[type[BaseModel], JsonSchemaMode], None] = {}
 
-        for endpoint in endpoints:
+        for route in routes:
+            endpoint = route.docs
             for parameter_model in (
                 endpoint.get("path_model"),
                 endpoint.get("query_model"),
@@ -34,9 +34,8 @@ class SchemaCollector:
             if "body_model" in endpoint:
                 component_models[endpoint["body_model"], "validation"] = None
 
-            for response in endpoint["response_models"].values():
-                response_model = normalize_response(response).get("model")
-                if response_model:
+            for response in route.responses.values():
+                for response_model in response.models:
                     component_models[response_model, "serialization"] = None
 
         self._model_schemas, definitions = models_json_schema(
