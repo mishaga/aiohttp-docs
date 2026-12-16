@@ -38,6 +38,8 @@ def get_base_view_route_info(*, method: str, path: str, handler: Handler, view: 
         for status, response in get_invalid_request_responses(view).items():
             # the handler may return its own models with the same status
             annotated = annotated_responses.get(status, ResponseInfo())
+            if response.reference and annotated.models:
+                continue  # a reference can't be combined with models
             response.models = list(dict.fromkeys([*annotated.models, *response.models]))
             annotated_responses[status] = response
 

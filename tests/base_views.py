@@ -6,7 +6,7 @@ from typing import Literal
 from aiohttp import web
 from pydantic import BaseModel
 
-from aiohttp_docs import BaseView, Response, Responses, docs
+from aiohttp_docs import BaseView, Reference, Response, Responses, docs
 from tests.base_view_models import (
     Aliased,
     Created,
@@ -122,6 +122,15 @@ class NoInvalidRequestView(InvalidRequestView):
     @classmethod
     def get_invalid_request_responses(cls) -> Responses:
         return {}
+
+
+class ReferencedInvalidRequestView(InvalidRequestView):
+    @classmethod
+    def get_invalid_request_responses(cls) -> Responses:
+        return {400: Reference(ref="#/components/responses/Invalid")}
+
+    @docs(response_models={200: Reference(ref="#/components/responses/Invalid")})
+    async def put(self, path: UserPath) -> Simple: ...
 
 
 class BrokenInvalidRequestView(InvalidRequestView):

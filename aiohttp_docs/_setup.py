@@ -1,5 +1,6 @@
 from aiohttp import web
 
+from ._component_models import Components
 from ._constants import (
     APP_KEY_SPEC_JSON,
     APP_KEY_SWAGGER_HTML,
@@ -8,9 +9,10 @@ from ._constants import (
     ROUTE_NAME_SWAGGER_VIEW,
     SWAGGER_UI_DIR_PATH,
 )
+from ._doc_models import Webhook
 from ._enums import SwaggerLayout
 from ._spec_builder import build_openapi_spec
-from ._spec_models import Info, SecurityRequirement, SecurityScheme, Server
+from ._spec_models import ExternalDocumentation, Info, SecurityRequirement, SecurityScheme, Server, Tag
 from ._views import json_spec_view, render_json_spec, render_swagger_html, swagger_view
 
 
@@ -21,6 +23,10 @@ def setup_docs(  # noqa: PLR0913
     servers: list[Server] | None = None,
     security_schemes: dict[str, SecurityScheme] | None = None,
     security: list[SecurityRequirement] | None = None,
+    tags: list[Tag] | None = None,
+    external_docs: ExternalDocumentation | None = None,
+    components: Components | None = None,
+    webhooks: list[Webhook] | None = None,
     spec_url_path: str = "/api/openapi.json",
     swagger_url_path: str = "/api/docs",
     static_url_path: str = "/static/swagger",
@@ -42,6 +48,10 @@ def setup_docs(  # noqa: PLR0913
             servers=servers,
             security_schemes=security_schemes,
             security=security,
+            tags=tags,
+            external_docs=external_docs,
+            components=components,
+            webhooks=webhooks,
         )
         app[APP_KEY_SPEC_JSON] = render_json_spec(spec)
         app[APP_KEY_SWAGGER_HTML] = render_swagger_html(app, layout)

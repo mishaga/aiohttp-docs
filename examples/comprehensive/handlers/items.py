@@ -6,8 +6,8 @@ from http import HTTPStatus
 from aiohttp import web
 
 from aiohttp_docs import Response, docs
+from examples.comprehensive.constants import ITEM_NOT_FOUND
 from examples.comprehensive.helpers import json_response
-from examples.comprehensive.models.common import ErrorResponse
 from examples.comprehensive.models.items import Category, ItemResponse, PathItem, UpdateItemRequest
 
 
@@ -20,7 +20,7 @@ class ItemView(web.View):
         path_model=PathItem,
         response_models={
             HTTPStatus.OK: ItemResponse,
-            HTTPStatus.NOT_FOUND: Response(model=ErrorResponse, description="Item not found"),
+            HTTPStatus.NOT_FOUND: ITEM_NOT_FOUND,
         },
     )
     async def get(self) -> web.Response:
@@ -35,7 +35,7 @@ class ItemView(web.View):
         body_model=UpdateItemRequest,
         response_models={
             HTTPStatus.OK: Response(model=ItemResponse, description="Item updated"),
-            HTTPStatus.NOT_FOUND: ErrorResponse,
+            HTTPStatus.NOT_FOUND: ITEM_NOT_FOUND,
         },
     )
     async def put(self) -> web.Response:
@@ -51,7 +51,7 @@ class ItemView(web.View):
         path_model=PathItem,
         response_models={
             HTTPStatus.NO_CONTENT: Response(description="Item deleted"),
-            HTTPStatus.NOT_FOUND: ErrorResponse,
+            HTTPStatus.NOT_FOUND: ITEM_NOT_FOUND,
         },
     )
     async def delete(self) -> web.Response:

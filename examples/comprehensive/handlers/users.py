@@ -5,6 +5,7 @@ from http import HTTPStatus
 from aiohttp import web
 
 from aiohttp_docs import Response, docs
+from examples.comprehensive.constants import USER_LINK
 from examples.comprehensive.helpers import json_response
 from examples.comprehensive.models.common import ErrorResponse, Page, PathUser
 from examples.comprehensive.models.users import CreateUserRequest, CreateUserResponse, User
@@ -27,6 +28,7 @@ async def list_users(_: web.Request) -> web.Response:
 @docs(
     tags=["Users"],
     summary="Get user by ID",
+    operation_id="getUser",
     path_model=PathUser,
     response_models={
         HTTPStatus.OK: User,
@@ -45,7 +47,11 @@ async def user_info(request: web.Request) -> web.Response:
     security=[{"BearerAuth": []}],  # only bearer token, no cookies
     body_model=CreateUserRequest,
     response_models={
-        HTTPStatus.CREATED: Response(model=CreateUserResponse, description="User successfully created"),
+        HTTPStatus.CREATED: Response(
+            model=CreateUserResponse,
+            description="User successfully created",
+            links={"User": USER_LINK},
+        ),
         HTTPStatus.BAD_REQUEST: Response(model=ErrorResponse, description="Validation failed"),
         HTTPStatus.CONFLICT: Response(model=ErrorResponse, description="User with this email already exists"),
         499: Response(description="Client closed the connection"),  # non-standard status code

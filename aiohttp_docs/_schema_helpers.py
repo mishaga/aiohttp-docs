@@ -3,7 +3,7 @@
 from collections.abc import Generator
 from typing import Any
 
-from ._constants import SCHEMA_REF_PREFIX
+from ._constants import SCHEMA_DATA_KEYWORDS, SCHEMA_MAPPING_KEYWORDS, SCHEMA_REF_PREFIX
 
 
 def find_schema_names(obj: Any) -> Generator[str]:  # noqa: ANN401
@@ -11,9 +11,13 @@ def find_schema_names(obj: Any) -> Generator[str]:  # noqa: ANN401
     if isinstance(obj, dict):
         ref = obj.get("$ref")
         if isinstance(ref, str) and ref.startswith(SCHEMA_REF_PREFIX):
-            yield ref.removeprefix(SCHEMA_REF_PREFIX)
-        for value in obj.values():
-            yield from find_schema_names(value)
+            # the reference may point to a part of the schema, e.g. `User/properties/id`
+            yield ref.removeprefix(SCHEMA_REF_PREFIX).partition("/")[0]
+        for key, value in obj.items():
+            if key in SCHEMA_MAPPING_KEYWORDS and isinstance(value, dict):
+                yield from find_schema_names(list(value.values()))
+            elif key not in SCHEMA_DATA_KEYWORDS:
+                yield from find_schema_names(value)
 
     elif isinstance(obj, list):
         for item in obj:

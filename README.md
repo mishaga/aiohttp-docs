@@ -510,9 +510,346 @@ if __name__ == "__main__":
 ```
 
 
+### Servers, tags and external documentation
+
+`servers`, `tags` and `external_docs` in `setup_docs()` describe the whole API. An endpoint can have its own
+`external_docs` too.
+
+```python
+from http import HTTPStatus
+
+from aiohttp import web
+from pydantic import BaseModel
+
+from aiohttp_docs import ExternalDocumentation, Info, Server, ServerVariable, Tag, docs, setup_docs
+
+
+class Order(BaseModel):
+    id: int
+
+
+@docs(
+    tags=["Orders"],
+    summary="Get the last order",
+    external_docs=ExternalDocumentation(url="https://example.com/guide/last-order"),
+    response_models={HTTPStatus.OK: Order},
+)
+async def last_order(_: web.Request) -> web.Response:
+    return web.json_response({"id": 1})
+
+
+def main() -> None:
+    app = web.Application()
+    app.router.add_get("/orders/last", last_order, allow_head=False)
+    setup_docs(
+        app,
+        info=Info(title="My API", version="0.1.0"),
+        servers=[
+            Server(url="/", description="Current server"),
+            Server(
+                url="https://{region}.example.com",
+                variables={"region": ServerVariable(default="eu", enum=["eu", "us"])},
+            ),
+        ],
+        tags=[
+            Tag(name="Shop", description="Everything about the shop"),
+            Tag(
+                name="Orders",
+                description="Orders of users, **Markdown** is supported",
+                external_docs=ExternalDocumentation(url="https://example.com/guide/orders"),
+                parent="Shop",
+            ),
+        ],
+        external_docs=ExternalDocumentation(url="https://example.com/guide", description="User guide"),
+    )
+    web.run_app(app)
+
+
+if __name__ == "__main__":
+    main()
+```
+
+The order of `tags` is kept. Endpoints can use tags which are not listed there, they just have no description.
+Names of tags must be unique, and a `parent` must be in the list, otherwise the app fails on startup.
+
+
+### Reusable components
+
+Schemas of Pydantic models are shared between endpoints automatically. To share something else, describe it in
+`components`, and refer to it with `Reference`:
+
+| `Components` | Where to use `Reference` |
+|---|---|
+| `responses` | `response_models={404: Reference(...)}` |
+| `request_bodies` | `body_model=Reference(...)` |
+| `parameters` | `parameters=[Reference(...)]`, they are added to the ones from `path_model`, `query_model`, etc. |
+| `headers` | `Response(headers={"X-Total-Count": Reference(...)})` |
+| `examples` | `Field(examples=[Reference(...)])` of parameters, `examples` of `Parameter` and `Header` |
+| `links` | `Response(links={"GetUser": Reference(...)})` |
+| `callbacks` | `callbacks={"orderPaid": Reference(...)}` |
+| `schemas` | JSON schemas written by hand: `{"$ref": "#/components/schemas/..."}` in other schemas |
+
+```python
+from http import HTTPStatus
+
+from aiohttp import web
+from pydantic import BaseModel
+
+from aiohttp_docs import Components, Header, Info, Reference, Response, docs, setup_docs
+
+
+class User(BaseModel):
+    id: int
+
+
+class ErrorResponse(BaseModel):
+    error_message: str
+
+
+@docs(
+    summary="Get current user",
+    response_models={
+        HTTPStatus.OK: Response(
+            model=User,
+            headers={"X-Rate-Limit": Reference(ref="#/components/headers/RateLimit")},
+        ),
+        HTTPStatus.NOT_FOUND: Reference(ref="#/components/responses/NotFound"),
+    },
+)
+async def users_me(_: web.Request) -> web.Response:
+    return web.json_response({"id": 1}, headers={"X-Rate-Limit": "100"})
+
+
+def main() -> None:
+    app = web.Application()
+    app.router.add_get("/users/me", users_me, allow_head=False)
+    setup_docs(
+        app,
+        info=Info(title="My API", version="0.1.0"),
+        components=Components(
+            responses={"NotFound": Response(model=ErrorResponse, description="Object not found")},
+            headers={"RateLimit": Header(description="Requests per minute", schema_={"type": "integer"})},
+        ),
+    )
+    web.run_app(app)
+
+
+if __name__ == "__main__":
+    main()
+```
+
+If a `Reference` points to a component which is not defined, the app fails on startup. `$ref` to
+`#/components/schemas/...` is checked too: in `schemas`, in `schema_` of `Parameter` and `Header`, and in
+`json_schema_extra` of Pydantic models. Keep in mind when you refer to a Pydantic model this way:
+
+- the model must be a request body, a response, or a part of another documented model, otherwise it is not in the
+  specification
+- if its request and response schemas differ, it is available as `Model-Input` and `Model-Output`, and not as `Model`
+
+References to other documents are not checked. Security schemes are not a part of `Components`, pass them in
+`security_schemes`.
+
+
+### Links between endpoints
+
+A `Link` tells how to use a response of one endpoint in a request to another one. Give the target endpoint an
+`operation_id`, and list the links in the response:
+
+```python
+from http import HTTPStatus
+
+from aiohttp import web
+from pydantic import BaseModel
+
+from aiohttp_docs import Info, Link, Response, docs, setup_docs
+
+
+class UserPath(BaseModel):
+    user_id: int
+
+
+class User(BaseModel):
+    id: int
+
+
+@docs(
+    summary="Create a user",
+    response_models={
+        HTTPStatus.CREATED: Response(
+            model=User,
+            links={
+                "GetUser": Link(
+                    operation_id="getUser",
+                    parameters={"user_id": "$response.body#/id"},  # `id` from the response is `user_id` in the path
+                ),
+            },
+        ),
+    },
+)
+async def create_user(_: web.Request) -> web.Response:
+    return web.json_response({"id": 1}, status=HTTPStatus.CREATED)
+
+
+@docs(
+    summary="Get a user",
+    operation_id="getUser",
+    path_model=UserPath,
+    response_models={HTTPStatus.OK: User},
+)
+async def get_user(request: web.Request) -> web.Response:
+    return web.json_response({"id": int(request.match_info["user_id"])})
+
+
+def main() -> None:
+    app = web.Application()
+    app.router.add_post("/users", create_user)
+    app.router.add_get("/users/{user_id}", get_user, allow_head=False)
+    setup_docs(app, info=Info(title="My API", version="0.1.0"))
+    web.run_app(app)
+
+
+if __name__ == "__main__":
+    main()
+```
+
+Instead of `operation_id` a link can have `operation_ref`, e.g. `#/paths/~1users~1{user_id}/get` (`~1` is `/`), or a URI
+of an operation in another document.
+
+The app fails on startup if a link points to an operation which doesn't exist, or if an `operation_id` is not unique.
+So don't set it for a handler which is used in several routes, or in a route with any method (`*`). `HEAD`, which aiohttp
+adds to `GET` routes, is not a problem: it has no `operationId` in the specification.
+
+
+### Callbacks and webhooks
+
+These are requests which your server sends to its clients:
+
+- `Callback` is a result of a request to your API, pass it in `callbacks` of `@docs()`. Its `url` is usually
+  an [expression](https://spec.openapis.org/oas/v3.2.0#runtime-expressions) with data of this request
+- `Webhook` is sent on its own, pass it in `webhooks` of `setup_docs()`
+
+They have no handlers, so describe them in `endpoint`, it has the same fields as `@docs()`. The default `method` is `POST`.
+
+```python
+from http import HTTPStatus
+
+from aiohttp import web
+from pydantic import BaseModel
+
+from aiohttp_docs import ApiEndpoint, Callback, Info, Response, Webhook, docs, setup_docs
+
+
+class OrderRequest(BaseModel):
+    item_id: int
+    callback_url: str
+
+
+class Order(BaseModel):
+    id: int
+
+
+class Item(BaseModel):
+    id: int
+    title: str
+
+
+@docs(
+    summary="Create an order",
+    body_model=OrderRequest,
+    response_models={HTTPStatus.CREATED: Order},
+    callbacks={
+        "orderPaid": Callback(
+            url="{$request.body#/callback_url}",
+            endpoint=ApiEndpoint(
+                summary="Order is paid",
+                body_model=Order,
+                response_models={HTTPStatus.NO_CONTENT: Response(description="Notification received")},
+            ),
+        ),
+    },
+)
+async def create_order(_: web.Request) -> web.Response:
+    return web.json_response({"id": 1}, status=HTTPStatus.CREATED)
+
+
+def main() -> None:
+    app = web.Application()
+    app.router.add_post("/orders", create_order)
+    setup_docs(
+        app,
+        info=Info(title="My API", version="0.1.0"),
+        webhooks=[
+            Webhook(
+                name="itemAdded",
+                endpoint=ApiEndpoint(
+                    summary="New item in the shop",
+                    body_model=Item,
+                    response_models={HTTPStatus.NO_CONTENT: Response(description="Notification received")},
+                ),
+            ),
+        ],
+    )
+    web.run_app(app)
+
+
+if __name__ == "__main__":
+    main()
+```
+
+#### Security of callbacks and webhooks
+
+According to OpenAPI, the global `security` of `setup_docs()` is applied to callbacks and webhooks too: the documentation
+says that your server sends the same credentials to its clients. Usually it doesn't, so pass `security=[]`,
+or describe another scheme:
+
+```python
+from aiohttp import web
+
+from aiohttp_docs import ApiEndpoint, Info, SecurityScheme, SecuritySchemeIn, SecuritySchemeType, Webhook, setup_docs
+
+
+def main() -> None:
+    app = web.Application()
+    setup_docs(
+        app,
+        info=Info(title="My API", version="0.1.0"),
+        security_schemes={
+            "Bearer": SecurityScheme(type=SecuritySchemeType.HTTP, scheme="bearer"),
+            "Signature": SecurityScheme(
+                type=SecuritySchemeType.API_KEY,
+                location=SecuritySchemeIn.HEADER,
+                name="X-Signature",
+            ),
+        },
+        security=[{"Bearer": []}],  # for requests to the API
+        webhooks=[
+            Webhook(name="itemAdded", endpoint=ApiEndpoint(summary="Without authorization", security=[])),
+            Webhook(name="itemSold", endpoint=ApiEndpoint(summary="Signed", security=[{"Signature": []}])),
+        ],
+    )
+    web.run_app(app)
+
+
+if __name__ == "__main__":
+    main()
+```
+
+This only describes the requests: the library doesn't send them.
+
+
 ### Authorization (OAuth2)
 
 Describe security schemes in `security_schemes`, and list the required ones in `security`.
+Each type of a scheme has its own required fields, `SecurityScheme` raises `ValidationError` without them:
+
+| `type` | Required fields |
+|---|---|
+| `SecuritySchemeType.API_KEY` | `name`, `location` |
+| `SecuritySchemeType.HTTP` | `scheme` |
+| `SecuritySchemeType.MUTUAL_TLS` | |
+| `SecuritySchemeType.OAUTH2` | `flows` |
+| `SecuritySchemeType.OPEN_ID_CONNECT` | `open_id_connect_url` |
+
 For OAuth2 pass `flows` with one or more flows: `implicit`, `password`, `client_credentials`, `authorization_code`,
 `device_authorization`.
 
@@ -649,22 +986,6 @@ if __name__ == "__main__":
     main()
 ```
 
-
-## Plans
-
-- Nested models, root models
-- Links in responses
-- Move from TypedDict to pydantic models (because of "termsOfService", and "Parameter.in" for instance)
-
-Version 1:
-
-- authorization: done, but need to be checked and tested
-- servers: done, but need to be checked and tested
-- security: done, but need to be checked and tested
-- components: done (probably partially), need to be checked and tested
-- tags
-- webhooks
-- externalDocs
 
 ## Documentation
 

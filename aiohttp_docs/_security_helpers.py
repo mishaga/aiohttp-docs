@@ -1,23 +1,18 @@
 """Helpers for security requirements."""
 
 import re
-from collections.abc import Collection, Iterable
 
 from ._constants import COMPONENT_NAME_PATTERN
-from ._inner_models import RouteInfo
-from ._spec_models import SecurityRequirement
+from ._operation_helpers import find_operations
+from ._spec_models import OpenApiSpecification
 
 
-def validate_security_names(
-    routes: Iterable[RouteInfo],
-    *,
-    security: list[SecurityRequirement] | None,
-    defined_names: Collection[str],
-) -> None:
+def validate_security_names(spec: OpenApiSpecification) -> None:
     """Raise ValueError if security requirements refer to schemes which are not in `security_schemes`."""
-    requirements = {"setup_docs()": security or []}
-    for route in routes:
-        requirements[f"{route.method} {route.path}"] = route.docs.get("security") or []
+    defined_names = (spec.components and spec.components.security_schemes) or {}
+    requirements = {"setup_docs()": spec.security or []}
+    for operation_source, operation in find_operations(spec):
+        requirements[operation_source] = operation.security or []
 
     errors = [
         f"{source}: {name}"

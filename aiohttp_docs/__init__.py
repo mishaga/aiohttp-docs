@@ -1,16 +1,19 @@
 """aiohttp docs."""
 
 from ._base_view import BaseView
+from ._component_models import Components
 from ._decorator import docs
-from ._doc_models import ApiEndpoint, Response, Responses
-from ._enums import SecuritySchemeIn, SecuritySchemeType, SwaggerLayout
+from ._doc_models import ApiEndpoint, Callback, RequestBody, Response, Responses, Webhook
+from ._enums import ParameterType, SecuritySchemeIn, SecuritySchemeType, SwaggerLayout
 from ._setup import setup_docs
 from ._spec_models import (
-    Components,
     Contact,
     Example,
+    ExternalDocumentation,
+    Header,
     Info,
     Licence,
+    Link,
     OAuthAuthorizationCodeFlow,
     OAuthClientCredentialsFlow,
     OAuthDeviceAuthorizationFlow,
@@ -20,20 +23,26 @@ from ._spec_models import (
     Operation,
     Parameter,
     PathItem,
+    Reference,
     SecurityRequirement,
     SecurityScheme,
     Server,
     ServerVariable,
+    Tag,
 )
 
 __all__ = (
     "ApiEndpoint",
     "BaseView",
+    "Callback",
     "Components",
     "Contact",
     "Example",
+    "ExternalDocumentation",
+    "Header",
     "Info",
     "Licence",
+    "Link",
     "OAuthAuthorizationCodeFlow",
     "OAuthClientCredentialsFlow",
     "OAuthDeviceAuthorizationFlow",
@@ -42,7 +51,10 @@ __all__ = (
     "OAuthPasswordFlow",
     "Operation",
     "Parameter",
+    "ParameterType",
     "PathItem",
+    "Reference",
+    "RequestBody",
     "Response",
     "Responses",
     "SecurityRequirement",
@@ -52,6 +64,8 @@ __all__ = (
     "Server",
     "ServerVariable",
     "SwaggerLayout",
+    "Tag",
+    "Webhook",
     "docs",
     "setup_docs",
 )

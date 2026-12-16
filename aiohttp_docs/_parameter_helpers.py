@@ -5,7 +5,7 @@ from typing import Any
 from pydantic import AliasChoices, AliasPath
 from pydantic.fields import FieldInfo
 
-from ._spec_models import Example
+from ._spec_models import Example, Reference
 
 
 def get_alias_names(field_info: FieldInfo) -> list[str]:
@@ -28,11 +28,15 @@ def get_parameter_name(field_name: str, field_info: FieldInfo, properties: dict[
     return None
 
 
-def get_parameter_examples(raw_examples: list[Any]) -> dict[str, Example]:
+def get_parameter_examples(raw_examples: list[Any]) -> dict[str, Example | Reference]:
     """Convert examples of a Pydantic field to named OpenAPI examples."""
-    examples: dict[str, Example] = {}
+    examples: dict[str, Example | Reference] = {}
 
     for index, raw_example in enumerate(raw_examples, start=1):
+        if isinstance(raw_example, Reference):
+            examples[raw_example.ref.rpartition("/")[-1]] = raw_example
+            continue
+
         if isinstance(raw_example, Example):
             example = raw_example
         elif isinstance(raw_example, dict) and raw_example and raw_example.keys() <= Example.model_fields.keys():
