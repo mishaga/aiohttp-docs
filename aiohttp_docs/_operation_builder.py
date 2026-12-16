@@ -1,7 +1,6 @@
 """Builds Operation Objects from documented routes, callbacks and webhooks."""
 
-import inspect
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 
 from pydantic import BaseModel
 
@@ -11,10 +10,12 @@ from ._content_helpers import get_request_body_object, get_response_object
 from ._doc_models import ApiEndpoint, RequestBody
 from ._enums import ParameterType
 from ._inner_models import ResponseInfo, RouteInfo
-from ._parameter_helpers import get_parameter_examples, get_parameter_name
+from ._parameter_helpers import get_field_names, get_parameter_examples, get_parameter_name
+from ._path_helpers import get_path_names
 from ._response_helpers import get_status_description
 from ._schema_collector import SchemaCollector
 from ._spec_models import Operation, Parameter, PathItem, Reference
+from ._wrapped_handler_helpers import get_handler_docstring, is_handler_deprecated
 
 
 def build_paths(routes: Iterable[RouteInfo], collector: SchemaCollector) -> dict[str, PathItem]:
@@ -53,7 +54,7 @@ def extract_operation(
 ) -> Operation:
     """Extract OpenAPI path information from a documented route."""
     docs_data = route_info.docs
-    parameters = get_parameters(docs_data=docs_data, collector=collector)
+    parameters = get_parameters(docs_data=docs_data, path=route_info.path, collector=collector)
 
     operation = Operation()
     operation.tags = docs_data.get("tags")
@@ -64,13 +65,13 @@ def extract_operation(
     if "description" in docs_data:
         operation.description = docs_data["description"]
     elif route_info.handler:
-        docstring = inspect.getdoc(route_info.handler)
+        docstring = get_handler_docstring(route_info.handler)
         if docstring:
             operation.description = docstring
 
     if "deprecated" in docs_data:
         operation.deprecated = docs_data["deprecated"]
-    elif hasattr(route_info.handler, "__deprecated__"):
+    elif is_handler_deprecated(route_info.handler):
         operation.deprecated = True
 
     if parameters:
@@ -116,21 +117,29 @@ def get_parameter_by_type(
     model_class: type[BaseModel],
     parameter_type: ParameterType,
     collector: SchemaCollector,
+    path_names: Collection[str] = (),
 ) -> list[Parameter]:
+    """Describe fields of the model.
+
+    If a field can be read by several names, then the one from `path_names` is used, otherwise the one from the schema.
+    """
     properties = collector.get_parameter_schema(model_class).get("properties", {})
     parameters = []
 
     for field_name, field_info in model_class.model_fields.items():
-        name = get_parameter_name(field_name, field_info, properties)
-        if name is None:
+        schema_name = get_parameter_name(field_name, field_info, properties)
+        if schema_name is None:
             continue
+
+        field_names = get_field_names(model_class, field_name)
+        name = next((name for name in field_names if name in path_names), schema_name)
 
         parameter = Parameter(
             name=name,
             location=parameter_type,
             required=parameter_type == ParameterType.PATH or field_info.is_required(),
             deprecated=bool(field_info.deprecated),
-            schema_={k: v for k, v in properties[name].items() if k not in {"description", "examples"}},
+            schema_={k: v for k, v in properties[schema_name].items() if k not in {"description", "examples"}},
         )
 
         if field_info.description:
@@ -147,6 +156,7 @@ def get_parameter_by_type(
 def get_parameters(
     docs_data: ApiEndpoint,
     *,
+    path: str,
     collector: SchemaCollector,
 ) -> list[Parameter | Reference]:
     parameters: list[Parameter | Reference] = []
@@ -157,6 +167,7 @@ def get_parameters(
                 model_class=docs_data["path_model"],
                 parameter_type=ParameterType.PATH,
                 collector=collector,
+                path_names=get_path_names(path),
             ),
         )
 

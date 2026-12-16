@@ -1,21 +1,46 @@
 """Helpers which collect everything known about a documented route."""
 
+from collections.abc import Iterable
 from typing import cast
 
+from aiohttp import hdrs
 from aiohttp.typedefs import Handler
+from aiohttp.web_urldispatcher import AbstractRoute
 
 from ._base_view import BaseView
-from ._constants import DOCS_ATTR_NAME
 from ._doc_models import ApiEndpoint
 from ._doc_validators import validate_responses
 from ._handler_helpers import get_argument_models, get_response_models
 from ._inner_models import ResponseInfo, RouteInfo
 from ._response_helpers import merge_responses
+from ._wrapped_handler_helpers import get_handler_docs
 
 
-def get_route_info(*, method: str, path: str, handler: Handler) -> RouteInfo:
+def get_route_methods(route: AbstractRoute, *, all_methods: Iterable[str]) -> list[str]:
+    """Return methods handled by the route.
+
+    A route with any method (`*`) doesn't get requests with the methods which have their own routes in its resource.
+    """
+    if route.method != hdrs.METH_ANY:
+        return [route.method]
+
+    own_methods = {other.method for other in route.resource or ()}
+    return [method for method in all_methods if method not in own_methods]
+
+
+def drop_shadowed_routes(routes: Iterable[RouteInfo]) -> list[RouteInfo]:
+    """Leave one route for each method and path, the first one, as aiohttp looks for a handler in the same order.
+
+    Paths may be the same if they differ only in regular expressions: `/{id:[0-9]+}` and `/{id}`.
+    """
+    unique: dict[tuple[str, str], RouteInfo] = {}
+    for route_info in routes:
+        unique.setdefault((route_info.method, route_info.path), route_info)
+    return list(unique.values())
+
+
+def get_route_info(*, method: str, path: str, handler: Handler, docs: ApiEndpoint) -> RouteInfo:
     """Describe a route whose handler is decorated with `@docs()`."""
-    docs: ApiEndpoint = getattr(handler, DOCS_ATTR_NAME)
     return RouteInfo(
         method=method,
         path=path,
@@ -27,7 +52,7 @@ def get_route_info(*, method: str, path: str, handler: Handler) -> RouteInfo:
 
 def get_base_view_route_info(*, method: str, path: str, handler: Handler, view: type[BaseView]) -> RouteInfo:
     """Describe a method of `BaseView` by its annotations. If there is also `@docs()`, it takes precedence."""
-    docs: ApiEndpoint = getattr(handler, DOCS_ATTR_NAME, ApiEndpoint())
+    docs = get_handler_docs(handler) or ApiEndpoint()
     argument_models = get_argument_models(handler)
     argument_docs = {f"{argument}_model": model for argument, model in argument_models.items()}
     annotated_responses = {

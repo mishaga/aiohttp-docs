@@ -12,6 +12,7 @@ from tests.base_view_models import (
     Created,
     CustomError,
     Echo,
+    FilterQuery,
     Result,
     UserBodies,
     UserBody,
@@ -61,6 +62,11 @@ class StatusView(BaseView):
 
     async def post(self) -> tuple[Simple, Literal[201]]:
         return Simple(id=1), 201
+
+
+class FilterView(BaseView):
+    async def get(self, query: FilterQuery) -> FilterQuery:
+        return query
 
 
 class AnnotatedView(BaseView):

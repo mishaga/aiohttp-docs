@@ -57,6 +57,15 @@ def get_sections(components: SpecComponents) -> dict[ComponentSection, Mapping[s
     }
 
 
+def resolve_parameter(parameter: Parameter | Reference, components: SpecComponents) -> Parameter | None:
+    """Return the parameter which the reference points to, or None if it is not in the components."""
+    if isinstance(parameter, Parameter):
+        return parameter
+
+    name = parameter.ref.removeprefix(f"#/components/{ComponentSection.PARAMETERS}/")
+    return (components.parameters or {}).get(name)
+
+
 def find_operation_references(operation: Operation) -> Generator[tuple[ComponentSection, str]]:
     """Find all references of the operation, and sections they must point to."""
     yield from _find_references(ComponentSection.PARAMETERS, operation.parameters or [])

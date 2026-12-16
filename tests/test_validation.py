@@ -4,7 +4,16 @@ import pytest
 from aiohttp import web
 from pydantic import ValidationError
 
-from aiohttp_docs import Info, Response, SecurityRequirement, SecurityScheme, SecuritySchemeType, docs, setup_docs
+from aiohttp_docs import (
+    ApiEndpoint,
+    Info,
+    Response,
+    SecurityRequirement,
+    SecurityScheme,
+    SecuritySchemeType,
+    docs,
+    setup_docs,
+)
 from aiohttp_docs._parameter_helpers import get_parameter_examples
 from tests.handlers import make_handler
 from tests.models import Simple
@@ -66,3 +75,25 @@ def test_dict_examples() -> None:
 
     assert [example.value for example in examples.values()] == [1, {"id": 1}]
     assert list(examples) == ["Named", "{'id': 1}"]
+
+
+def test_dict_example_without_value_is_a_value() -> None:
+    raw_examples = [{"summary": 5}, {"description": "text"}, {}]
+    examples = get_parameter_examples(raw_examples)
+
+    assert [example.value for example in examples.values()] == raw_examples
+
+
+@pytest.mark.parametrize(
+    ("params", "source"),
+    [
+        ({"response_models": {200: list[Simple]}}, "Response for status 200"),
+        ({"response_models": {200: int}}, "Response for status 200"),
+        ({"response_models": {200: Response(model=list[Simple])}}, "Response for status 200: `model`"),
+        ({"body_model": list[Simple]}, "`body_model` of docs()"),
+        ({"query_model": dict}, "`query_model` of docs()"),
+    ],
+)
+def test_not_a_model(params: ApiEndpoint, source: str) -> None:
+    with pytest.raises(TypeError, match=re.escape(f"{source} must be a Pydantic model, not ")):
+        docs(**params)

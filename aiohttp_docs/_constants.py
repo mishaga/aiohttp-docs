@@ -5,9 +5,15 @@ from aiohttp import web
 
 from ._enums import SecuritySchemeType
 
-OPENAPI_SPEC_VERSION: Final[str] = "3.2.0"
+OPENAPI_SPEC_VERSION: Final[str] = "3.2.1"
 
 DOCS_ATTR_NAME: Final[str] = "_openapi_docs"
+
+# Fields of `@docs()` which accept only models, `body_model` may also be a reference
+PARAMETER_MODEL_FIELDS: Final[tuple[str, ...]] = ("path_model", "query_model", "header_model", "cookie_model")
+
+# A dict in `examples` of a Pydantic field is an Example Object only if it has one of them, otherwise it is a value
+EXAMPLE_VALUE_FIELDS: Final[frozenset[str]] = frozenset({"value", "external_value"})
 
 SCHEMA_REF_PREFIX: Final[str] = "#/components/schemas/"
 PATH_REF_PREFIX: Final[str] = "#/paths/"
@@ -18,6 +24,9 @@ SCHEMA_DATA_KEYWORDS: Final[frozenset[str]] = frozenset({"const", "default", "en
 SCHEMA_MAPPING_KEYWORDS: Final[frozenset[str]] = frozenset(
     {"$defs", "dependentSchemas", "patternProperties", "properties"},
 )
+
+# Path of an aiohttp resource without regular expressions, e.g. `/users/{user_id}`
+PATH_PARAMETER_PATTERN: Final[str] = r"\{([^{}]+)\}"
 
 COMPONENT_NAME_PATTERN: Final[str] = r"[a-zA-Z0-9._-]+"
 

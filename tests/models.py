@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Annotated, Literal
 
-from pydantic import AliasChoices, BaseModel, Field, computed_field
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, computed_field
 from pydantic.json_schema import SkipJsonSchema
 
 from aiohttp_docs import Example, Reference
@@ -47,6 +47,13 @@ class PathParams(BaseModel):
     id: int = 1
 
 
+class AliasedPathParams(BaseModel):
+    model_config = ConfigDict(validate_by_name=True)
+
+    user_id: int = Field(alias="userId")
+    item: int = Field(validation_alias=AliasChoices("item", "item_id"))
+
+
 class QueryParams(BaseModel):
     date_from: date = Field(alias="from", description="Start", examples=[Example(value=date(2020, 1, 1))])
     validation: int = Field(validation_alias="validation-alias")
@@ -59,6 +66,18 @@ class QueryParams(BaseModel):
 
 class ReferencedExampleParams(BaseModel):
     color: str = Field(examples=[Reference(ref="#/components/examples/Red"), "green"])
+
+
+class NullExampleParams(BaseModel):
+    name: str | None = Field(
+        default=None,
+        examples=[
+            None,
+            Example(summary="No name", value=None),
+            Example(summary="External", external_value="https://example.com/name.json"),
+            Example(summary="Only summary"),
+        ],
+    )
 
 
 class ReferencedSchema(BaseModel):

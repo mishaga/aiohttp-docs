@@ -6,11 +6,12 @@ from functools import cache
 from typing import Any, get_origin
 
 from aiohttp import web
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, RootModel, ValidationError
+from pydantic.fields import FieldInfo
 
-from ._annotation_helpers import flatten_annotation
+from ._annotation_helpers import flatten_annotation, has_json
 from ._enums import HandlerArgument
-from ._parameter_helpers import get_alias_names
+from ._parameter_helpers import get_field_names
 
 
 async def parse_argument(
@@ -97,25 +98,26 @@ def get_header_data(
 def get_request_names(model_class: type[BaseModel], /) -> dict[str, bool]:
     """Return names by which fields are read from a request, and whether these fields accept many values."""
     model_class.model_rebuild()  # resolves forward references, does nothing if there are none
-    config = model_class.model_config
-    is_populated_by_name = config.get("validate_by_name") or config.get("populate_by_name")
     names: dict[str, bool] = {}
 
     for field_name, field_info in model_class.model_fields.items():
-        field_names = get_alias_names(field_info)
-        if field_info.validation_alias is None or is_populated_by_name:
-            field_names.append(field_name)
-        names |= dict.fromkeys(field_names, is_collection_type(field_info.annotation))
+        names |= dict.fromkeys(get_field_names(model_class, field_name), is_collection_field(field_info))
 
     return names
 
 
+def is_collection_field(field_info: FieldInfo, /) -> bool:
+    """Check if the field is a list, a set, etc., or a union with them."""
+    if has_json(field_info.metadata):
+        return False
+    return any(is_collection_type(item) for item in flatten_annotation(field_info.annotation))
+
+
 def is_collection_type(annotation: Any, /) -> bool:  # noqa: ANN401
-    """Check if the annotation is a list, a set, etc., or a union with them."""
-    origins = [get_origin(item) or item for item in flatten_annotation(annotation)]
-    return any(
-        isinstance(origin, type)
-        and issubclass(origin, Collection)
-        and not issubclass(origin, (str, bytes, bytearray, Mapping))
-        for origin in origins
-    )
+    """Check if the type is a collection, or a `RootModel` with a collection inside."""
+    origin = get_origin(annotation) or annotation
+    if not isinstance(origin, type):
+        return False
+    if issubclass(origin, RootModel):
+        return is_collection_field(origin.model_fields["root"])
+    return issubclass(origin, Collection) and not issubclass(origin, (str, bytes, bytearray, Mapping))

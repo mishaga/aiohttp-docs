@@ -18,6 +18,7 @@ make pre-commit            # Install pre-commit hooks (ruff format + check)
 # Development
 make lint                  # ruff format + ruff check --fix
 make test                  # uv run pytest
+uv run mypy                # type check of aiohttp_docs, examples and tools
 make test-ci               # pytest with coverage (no warnings)
 make test-report           # pytest with HTML coverage report
 make lock                  # uv lock --upgrade
@@ -30,7 +31,7 @@ uv run pytest -k 'pattern'                     # by keyword
 uv run -m examples.comprehensive
 
 # Update bundled Swagger UI assets
-uv run tools/update_swagger_ui/
+uv run -m tools.update_swagger_ui
 ```
 
 ## Architecture
@@ -42,12 +43,13 @@ uv run tools/update_swagger_ui/
 ### Core Flow
 
 1. **`@docs(...)` decorator** (`_decorator.py`) — attaches an `ApiEndpoint` TypedDict as `_openapi_docs` attribute on the original function; `@wraps` copies `__dict__` to the wrapper so the attribute is visible to the spec builder
-2. **`build_openapi_spec(app, info)`** (`_spec_builder.py`) — iterates `app.router.routes()`, finds handlers with `_openapi_docs` and methods of `BaseView`, describes them as `RouteInfo` (`_route_helpers.py`), and builds the full OpenAPI 3.2 spec. Supports functions, bound methods and class-based views. Falls back to handler docstrings for descriptions and `__deprecated__` for deprecation. Methods without their own Path Item field (e.g. `CONNECT`, custom ones) go to `additionalOperations`. Operations are built in `_operation_builder.py`. `Callback` and `Webhook` (`_doc_models.py`) have an `ApiEndpoint` but no handler, `_callback_helpers.py` turns them into `RouteInfo` too, and their models go to `SchemaCollector` with the rest
-3. **`validate_spec(spec)`** (`_spec_builder.py`) — checks the ready specification, `find_operations()` (`_operation_helpers.py`) walks through all its operations, including callbacks and webhooks. Raises `ValueError` if a security requirement refers to an undefined scheme, a `Reference` or `$ref` in a schema points to an undefined component (`_reference_helpers.py`), a `Link` points to an undefined operation or operation IDs are not unique (`_link_helpers.py`), or `tags` are inconsistent (`_tag_helpers.py`)
-4. **`SchemaCollector`** (`_schema_collector.py`) — generates schemas for all documented models in a single `models_json_schema()` call, so Pydantic resolves name clashes and recursion. Bodies and parameters use `validation` mode, responses use `serialization` mode. Parameter models are described field by field and are not added to `components/schemas`, only the schemas they reference are. `SchemaGenerator` (`_schema_generator.py`) lets fields refer to components which Pydantic doesn't know
-5. **`Components`** (`_component_models.py`) — reusable components described by a user, their models go to `SchemaCollector` too. `build_components()` (`_component_helpers.py`) renders them to `SpecComponents` (`_spec_models.py`) together with the generated schemas and security schemes. Response and request body objects of endpoints and components are rendered by the same functions (`_content_helpers.py`)
-6. **Views** (`_views.py`) — `render_json_spec` and `render_swagger_html` render both responses once at startup; `json_spec_view` and `swagger_view` return them from the app storage (`APP_KEY_*` in `_constants.py`)
-7. **`setup_docs(app, ...)`** (`_setup.py`) — registers three named routes (names defined in `_constants.py`): static files (`docs.swagger.static`), JSON spec endpoint (`docs.openapi.spec`), and Swagger UI HTML page (`docs.swagger.ui`), and adds an `on_startup` hook which builds the spec. It must not be built earlier: routes may be added later, and a subapp gets its prefix only in `add_subapp()`
+2. **`build_openapi_spec(app, info)`** (`_spec_builder.py`) — iterates `app.router.routes()`, finds handlers with `_openapi_docs` and methods of `BaseView`, describes them as `RouteInfo` (`_route_helpers.py`), and builds the full OpenAPI 3.2 spec. Supports functions, bound methods, class-based views and `functools.partial` (`_wrapped_handler_helpers.py` looks for the docs, docstring and `__deprecated__` through it). Falls back to handler docstrings for descriptions and `__deprecated__` for deprecation. Methods without their own Path Item field (e.g. `CONNECT`, custom ones) go to `additionalOperations`. Operations are built in `_operation_builder.py`. `Callback` and `Webhook` (`_doc_models.py`) have an `ApiEndpoint` but no handler, `_callback_helpers.py` turns them into `RouteInfo` too, and their models go to `SchemaCollector` with the rest
+3. **`add_missing_path_parameters(spec)`** (`_path_helpers.py`) — describes parameters of paths which are not documented as strings, OpenAPI requires all of them. It needs the ready specification to resolve references to parameters
+4. **`validate_spec(spec)`** (`_spec_builder.py`) — checks the ready specification, `find_operations()` (`_operation_helpers.py`) walks through all its operations, including callbacks and webhooks. Raises `ValueError` if a security requirement refers to an undefined scheme, a `Reference` or `$ref` in a schema points to an undefined component (`_reference_helpers.py`), a `Link` points to an undefined operation or operation IDs are not unique (`_link_helpers.py`), `tags` are inconsistent (`_tag_helpers.py`), or a documented path parameter is not in the path (`_path_helpers.py`)
+5. **`SchemaCollector`** (`_schema_collector.py`) — generates schemas for all documented models in a single `models_json_schema()` call, so Pydantic resolves name clashes and recursion. Bodies and parameters use `validation` mode, responses use `serialization` mode. Parameter models are described field by field and are not added to `components/schemas`, only the schemas they reference are. `SchemaGenerator` (`_schema_generator.py`) lets fields refer to components which Pydantic doesn't know
+6. **`Components`** (`_component_models.py`) — reusable components described by a user, their models go to `SchemaCollector` too. `build_components()` (`_component_helpers.py`) renders them to `SpecComponents` (`_spec_models.py`) together with the generated schemas and security schemes. Response and request body objects of endpoints and components are rendered by the same functions (`_content_helpers.py`)
+7. **Views** (`_views.py`) — `render_json_spec` and `render_swagger_html` render both responses once at startup; `json_spec_view` and `swagger_view` return them from the app storage (`APP_KEY_*` in `_constants.py`)
+8. **`setup_docs(app, ...)`** (`_setup.py`) — registers three named routes (names defined in `_constants.py`): static files (`docs.swagger.static`), JSON spec endpoint (`docs.openapi.spec`), and Swagger UI HTML page (`docs.swagger.ui`), and adds an `on_startup` hook which builds the spec. It must not be built earlier: routes may be added later, and a subapp gets its prefix only in `add_subapp()`
 
 ### BaseView
 

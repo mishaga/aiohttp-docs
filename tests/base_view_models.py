@@ -6,7 +6,7 @@ from datetime import datetime  # noqa: TC003
 from http import HTTPStatus
 from typing import Annotated, Literal
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, RootModel
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, Json, RootModel
 
 from tests.enums import Color  # noqa: TC001
 
@@ -29,6 +29,16 @@ class UserQuery(BaseModel):
     tags: Annotated[list[Tag], Field(max_length=5)] | None = Field(
         default=None, validation_alias=AliasChoices("tag", "label")
     )
+
+
+class Numbers(RootModel[list[int]]):
+    pass
+
+
+class FilterQuery(BaseModel):
+    json_ids: Json[list[int]] = []
+    optional_json_ids: Json[list[int]] | None = None
+    numbers: Numbers | None = None
 
 
 class UserHeader(BaseModel):
