@@ -14,7 +14,7 @@ from aiohttp import web
 
 from aiohttp_docs import Info, SwaggerLayout, setup_docs
 
-from .constants import INFO, SECURITY, SECURITY_SCHEMES, SERVERS
+from .constants import COMPONENTS, EXTERNAL_DOCS, INFO, SECURITY, SECURITY_SCHEMES, SERVERS, TAGS, WEBHOOKS
 from .enums import OrderStatus
 from .handlers.birthdays import birthdays_list
 from .handlers.items import ItemView, category_tree
@@ -77,6 +77,10 @@ def main() -> None:
         servers=SERVERS,
         security_schemes=SECURITY_SCHEMES,
         security=SECURITY,
+        tags=TAGS,
+        external_docs=EXTERNAL_DOCS,
+        components=COMPONENTS,
+        webhooks=WEBHOOKS,
         spec_url_path="/api/openapi.json",
         swagger_url_path="/api/docs",
         static_url_path="/static/swagger",

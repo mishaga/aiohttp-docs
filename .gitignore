@@ -4,4 +4,6 @@
 /.coverage
 /.python-version
 /var
+/htmlcov
+
 __pycache__/

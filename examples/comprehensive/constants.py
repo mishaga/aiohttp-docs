@@ -1,21 +1,33 @@
 """Constants."""
 
+from http import HTTPStatus
 from typing import Final
 
 from aiohttp_docs import (
+    ApiEndpoint,
+    Components,
     Contact,
+    ExternalDocumentation,
     Info,
     Licence,
+    Link,
     OAuthAuthorizationCodeFlow,
     OAuthClientCredentialsFlow,
     OAuthFlows,
+    Reference,
+    Response,
     SecurityRequirement,
     SecurityScheme,
     SecuritySchemeIn,
     SecuritySchemeType,
     Server,
     ServerVariable,
+    Tag,
+    Webhook,
 )
+
+from .models.common import ErrorResponse
+from .models.users import User
 
 TOKEN_URL: Final[str] = "https://auth.website.com/token"  # noqa: S105
 
@@ -28,6 +40,43 @@ INFO: Final[Info] = Info(
     contact=Contact(name="Support", url="https://website.com/support", email="support@website.com"),
     licence=Licence(name="MIT", url="https://opensource.org/license/mit"),
 )
+
+EXTERNAL_DOCS: Final[ExternalDocumentation] = ExternalDocumentation(
+    url="https://website.com/guide",
+    description="User guide",
+)
+
+TAGS: Final[list[Tag]] = [
+    Tag(name="Users", description="Users and their data"),
+    Tag(name="Orders", description="Orders of users", parent="Users"),
+    Tag(
+        name="Items",
+        description="Items in the shop",
+        external_docs=ExternalDocumentation(url="https://website.com/guide/items"),
+    ),
+]
+
+ITEM_NOT_FOUND: Final[Reference] = Reference(ref="#/components/responses/ItemNotFound")
+
+USER_LINK: Final[Reference] = Reference(ref="#/components/links/User")
+
+COMPONENTS: Final[Components] = Components(
+    responses={"ItemNotFound": Response(model=ErrorResponse, description="Item not found")},
+    links={"User": Link(operation_id="getUser", parameters={"id": "$response.body#/id"})},
+)
+
+WEBHOOKS: Final[list[Webhook]] = [
+    Webhook(
+        name="userBlocked",
+        endpoint=ApiEndpoint(
+            tags=["Users"],
+            summary="User is blocked",
+            security=[],  # otherwise the global security is applied to this request too
+            body_model=User,
+            response_models={HTTPStatus.NO_CONTENT: Response(description="Notification received")},
+        ),
+    ),
+]
 
 SERVERS: Final[list[Server]] = [
     Server(

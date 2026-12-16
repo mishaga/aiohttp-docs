@@ -3,7 +3,8 @@
 import inspect
 from collections.abc import Iterable
 
-from ._doc_models import ApiEndpoint, Response
+from ._doc_models import ApiEndpoint, Response, Responses
+from ._spec_models import Reference
 
 ENDPOINT_FIELDS = ApiEndpoint.__required_keys__ | ApiEndpoint.__optional_keys__
 RESPONSE_FIELDS = Response.__required_keys__ | Response.__optional_keys__
@@ -12,9 +13,13 @@ RESPONSE_FIELDS = Response.__required_keys__ | Response.__optional_keys__
 def validate_doc_params(doc_params: ApiEndpoint) -> None:
     """Raise TypeError if there are unknown fields in the endpoint or its responses."""
     _validate_fields("docs()", doc_params, ENDPOINT_FIELDS)
+    validate_responses(doc_params.get("response_models", {}))
 
-    for status_code, response in doc_params.get("response_models", {}).items():
-        if not inspect.isclass(response):
+
+def validate_responses(responses: Responses) -> None:
+    """Raise TypeError if there are unknown fields in the responses."""
+    for status_code, response in responses.items():
+        if not inspect.isclass(response) and not isinstance(response, Reference):
             _validate_fields(f"Response for status {int(status_code)}", response, RESPONSE_FIELDS)
 
 

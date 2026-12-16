@@ -1,0 +1,185 @@
+from typing import Any
+
+import pytest
+from aiohttp import web
+from aiohttp.test_utils import TestClient
+from pytest_aiohttp.plugin import AiohttpClient
+
+from aiohttp_docs import BaseView
+from aiohttp_docs._error_models import ValidationErrorResponse
+from tests.base_views import BrokenView, ChildView, EchoView, StatusView
+from tests.models import Simple
+
+REQUEST_ID = {"x-request-ID": "7"}
+
+
+@pytest.fixture
+async def client(aiohttp_client: AiohttpClient) -> TestClient:
+    app = web.Application()
+    app.router.add_view("/users/{user_id}", EchoView)
+    app.router.add_view("/child/{user_id}", ChildView)
+    app.router.add_view("/status/{user_id}", StatusView)
+    app.router.add_view("/broken", BrokenView)
+    return await aiohttp_client(app)
+
+
+async def test_all_arguments(client: TestClient) -> None:
+    response = await client.post(
+        "/users/5",
+        json={"name": "John"},
+        headers={**REQUEST_ID, "Cookie": "theme=blue; other=1"},
+    )
+
+    assert response.status == 200
+    assert response.content_type == "application/json"
+    assert await response.json() == {
+        "path": {"user_id": 5},
+        "query": None,
+        "header": {"X-Request-Id": 7, "x-version": [], "accept": "*/*"},
+        "cookie": {"theme": "blue"},
+        "body": {"name": "John"},
+    }
+
+
+async def test_default_values(client: TestClient) -> None:
+    query = (await (await client.get("/users/5")).json())["query"]
+
+    assert query == {"name": None, "created_after": None, "ids": [], "color": [], "tags": None}
+
+
+@pytest.mark.parametrize(
+    ("params", "field", "expected"),
+    [
+        ("created_after=2025-01-01T00:00:00Z", "created_after", "2025-01-01T00:00:00Z"),
+        ("name=a&name=b", "name", "a"),
+        ("ids=1", "ids", [1]),
+        ("ids=1&ids=2", "ids", [1, 2]),
+        ("color=red&color=red", "color", ["red"]),
+        ("label=a&label=b", "tags", ["a", "b"]),
+    ],
+)
+async def test_query(client: TestClient, params: str, field: str, expected: Any) -> None:  # noqa: ANN401
+    response = await client.get(f"/users/5?{params}")
+
+    assert response.status == 200
+    assert (await response.json())["query"][field] == expected
+
+
+async def test_repeated_headers(client: TestClient) -> None:
+    headers = [*REQUEST_ID.items(), ("X-Version", "1, 2"), ("X-Version", "3")]
+    response = await client.patch("/users/5", headers=headers)
+
+    assert (await response.json())["header"]["x-version"] == [1, 2, 3]
+
+
+async def test_root_model(client: TestClient) -> None:
+    response = await client.put("/users/5", json=[{"name": "John"}])
+
+    assert await response.json() == [{"name": "John"}]
+
+
+@pytest.mark.parametrize(
+    ("method", "url", "status", "expected"),
+    [
+        ("GET", "/status/5", 200, {"id": 5}),
+        ("GET", "/status/0", 404, {"createdAt": 1}),
+        ("POST", "/status/5", 201, {"id": 1}),
+    ],
+)
+async def test_model_with_status(
+    client: TestClient,
+    *,
+    method: str,
+    url: str,
+    status: int,
+    expected: dict[str, int],
+) -> None:
+    response = await client.request(method, url)
+
+    assert response.status == status
+    assert response.content_type == "application/json"
+    assert await response.json() == expected
+
+
+async def test_web_response(client: TestClient) -> None:
+    assert (await client.delete("/users/5", data=b"not json")).status == 204
+
+
+@pytest.mark.parametrize(
+    ("method", "url", "params", "loc"),
+    [
+        ("POST", "/users/abc", {"json": {"name": "John"}, "headers": REQUEST_ID}, ["path", "user_id"]),
+        ("GET", "/users/5?ids=1&ids=a", {}, ["query", "ids", 1]),
+        ("GET", "/users/5?unknown=1", {}, ["query", "unknown"]),
+        ("POST", "/users/5", {"json": {"name": "John"}}, ["header", "X-Request-Id"]),
+        ("POST", "/users/5", {"headers": {**REQUEST_ID, "Cookie": "theme=secret"}}, ["cookie", "theme"]),
+        ("POST", "/users/5", {"json": {"name": "J"}, "headers": REQUEST_ID}, ["body", "name"]),
+        ("POST", "/users/5", {"data": b"{", "headers": REQUEST_ID}, ["body"]),
+        ("POST", "/users/5", {"headers": REQUEST_ID}, ["body"]),
+    ],
+)
+async def test_invalid_request(
+    client: TestClient,
+    *,
+    method: str,
+    url: str,
+    params: dict[str, Any],
+    loc: list[str | int],
+) -> None:
+    response = await client.request(method, url, **params)
+
+    assert response.status == 400
+    assert response.content_type == "application/json"
+    (error,) = (await response.json())["errors"]
+    assert error.keys() == {"loc", "msg", "type"}
+    assert error["loc"] == loc
+    assert "secret" not in await response.text()
+    ValidationErrorResponse.model_validate_json(await response.read(), strict=True, extra="forbid")
+
+
+async def test_method_not_allowed(client: TestClient) -> None:
+    response = await client.options("/users/5")
+
+    assert response.status == 405
+    assert response.headers["Allow"] == "DELETE,GET,PATCH,POST,PUT"
+
+
+async def test_inheritance(client: TestClient) -> None:
+    assert (await client.get("/child/5?ids=1")).status == 200
+    assert (await client.delete("/child/5")).status == 405
+    assert await (await client.put("/child/5")).json() == {"createdAt": 1}
+
+
+async def test_docs_decorator(client: TestClient) -> None:
+    assert await (await client.patch("/child/5")).json() == {"id": 5}
+
+
+@pytest.mark.parametrize("method", ["GET", "POST", "PUT", "PATCH", "DELETE"])
+async def test_handler_mistakes_are_server_errors(client: TestClient, method: str) -> None:
+    assert (await client.request(method, "/broken")).status == 500
+
+
+def test_unknown_argument() -> None:
+    with pytest.raises(TypeError, match=r"`qeury` of .*get\(\) is unknown\. Allowed arguments: path, query, header"):
+
+        class _View(BaseView):
+            async def get(self, qeury: Simple) -> Simple: ...
+
+
+def test_argument_without_model() -> None:
+    with pytest.raises(TypeError, match=r"`query` of .* must be annotated with a Pydantic model"):
+
+        class _View(BaseView):
+            async def get(self, query) -> Simple: ...  # noqa: ANN001
+
+    with pytest.raises(TypeError, match=r"`body` of .* must be annotated with a Pydantic model"):
+
+        class _OtherView(BaseView):
+            async def post(self, body: dict) -> Simple: ...
+
+
+def test_positional_argument() -> None:
+    with pytest.raises(TypeError, match=r"`query` of .* must accept a keyword"):
+
+        class _View(BaseView):
+            async def get(self, query: Simple, /) -> Simple: ...

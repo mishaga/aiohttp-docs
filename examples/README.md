@@ -10,12 +10,16 @@ uv run -m examples.quick_start
 | Example | What it shows |
 |---|---|
 | [quick_start](quick_start) | Minimal app, summary, tags, docstring as a description |
-| [api_info](api_info) | Contacts, licence, terms of service, servers with variables |
+| [api_info](api_info) | Contacts, licence, terms of service, servers with variables, tags, external documentation |
 | [request_body](request_body) | JSON body: constraints, defaults, examples, validation errors |
 | [responses](responses) | Responses with and without a model or a description, non-standard status codes |
+| [reusable_components](reusable_components) | Responses, request bodies, parameters, headers and examples used by several endpoints |
+| [links](links) | How to use a response of one operation in a request to another one |
+| [callbacks_and_webhooks](callbacks_and_webhooks) | Requests which the server sends to its clients, and their security |
 | [path_and_query_parameters](path_and_query_parameters) | Aliases, defaults, enums, examples, deprecated and hidden parameters |
 | [headers_and_cookies](headers_and_cookies) | Header and cookie parameters |
 | [class_based_views](class_based_views) | Methods of `web.View` |
+| [base_view](base_view) | `BaseView`: methods take and return Pydantic models, and are documented by annotations |
 | [controllers](controllers) | Bound methods as handlers |
 | [http_methods](http_methods) | `QUERY`, custom methods, all methods at once (`*`) |
 | [deprecated_endpoints](deprecated_endpoints) | `deprecated=True`, `@warnings.deprecated`, deprecated fields |

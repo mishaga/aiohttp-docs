@@ -3,12 +3,34 @@ from typing import Final
 
 from aiohttp import web
 
+from ._enums import SecuritySchemeType
+
 OPENAPI_SPEC_VERSION: Final[str] = "3.2.0"
 
 DOCS_ATTR_NAME: Final[str] = "_openapi_docs"
 
 SCHEMA_REF_PREFIX: Final[str] = "#/components/schemas/"
+PATH_REF_PREFIX: Final[str] = "#/paths/"
+# JSON Schema keywords with arbitrary data, `$ref` in it is not a reference
+SCHEMA_DATA_KEYWORDS: Final[frozenset[str]] = frozenset({"const", "default", "enum", "example", "examples"})
+
+# JSON Schema keywords whose keys are names given by a user, and not keywords
+SCHEMA_MAPPING_KEYWORDS: Final[frozenset[str]] = frozenset(
+    {"$defs", "dependentSchemas", "patternProperties", "properties"},
+)
+
 COMPONENT_NAME_PATTERN: Final[str] = r"[a-zA-Z0-9._-]+"
+
+# A component of this specification, or a bare name, which is a mistake. The rest are URIs, they can't be checked
+LOCAL_REFERENCE_PATTERN: Final[str] = r"#/components/[^/]+/[^/]+|[^#/.]+"
+
+SECURITY_SCHEME_REQUIRED_FIELDS: Final[dict[SecuritySchemeType, tuple[str, ...]]] = {
+    SecuritySchemeType.API_KEY: ("name", "location"),
+    SecuritySchemeType.HTTP: ("scheme",),
+    SecuritySchemeType.MUTUAL_TLS: (),
+    SecuritySchemeType.OAUTH2: ("flows",),
+    SecuritySchemeType.OPEN_ID_CONNECT: ("open_id_connect_url",),
+}
 
 # Methods which have their own field in the Path Item Object, the rest goes to `additionalOperations`
 PATH_ITEM_METHODS: Final[tuple[str, ...]] = (

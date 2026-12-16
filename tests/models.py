@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 from pydantic import AliasChoices, BaseModel, Field, computed_field
 from pydantic.json_schema import SkipJsonSchema
 
-from aiohttp_docs import Example
+from aiohttp_docs import Example, Reference
 from tests.enums import Color
 
 
@@ -55,3 +55,11 @@ class QueryParams(BaseModel):
     color: Color | None = None
     limit: int = Field(default=10, examples=[0, 20, 20])
     hidden: SkipJsonSchema[int] = 0
+
+
+class ReferencedExampleParams(BaseModel):
+    color: str = Field(examples=[Reference(ref="#/components/examples/Red"), "green"])
+
+
+class ReferencedSchema(BaseModel):
+    color: str = Field(json_schema_extra={"$ref": "#/components/schemas/Color"})

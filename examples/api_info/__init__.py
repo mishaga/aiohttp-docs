@@ -1,1 +1,1 @@
-"""Information about the API and its servers."""
+"""Information about the API, its servers and tags."""
