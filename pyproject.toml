@@ -35,6 +35,11 @@ di = [
     "aiohttp-di>=0.0.1,<1.0.0",
 ]
 
+[project.urls]
+Homepage = "https://github.com/mishaga/aiohttp-docs"
+Repository = "https://github.com/mishaga/aiohttp-docs"
+Issues = "https://github.com/mishaga/aiohttp-docs/issues"
+
 [[project.authors]]
 name = "Mikhail Shagov"
 email = "mishaga@me.com"
