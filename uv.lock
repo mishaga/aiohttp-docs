@@ -139,12 +139,29 @@ wheels = [
 ]
 
 [[package]]
+name = "aiohttp-di"
+version = "0.0.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "aiohttp" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/83/5b/acf74a3da7ed23edd0bfc29ea3e30299c6d5f6dbed9149cce26f4df69d78/aiohttp_di-0.0.1.tar.gz", hash = "sha256:55c77ba2a4a7abcf502b6c06ae573f6459021f5ab178b1e59176023414e8f3f2", size = 15575, upload-time = "2026-12-18T15:42:43.691Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/7b/02/fda0ebe6f04241816821509e72f1926cb8c134a8b44358fe2038f6faff03/aiohttp_di-0.0.1-py3-none-any.whl", hash = "sha256:c583a8699257f86d0f08096120679db79dd16eecb379514165f603f9720b1e58", size = 22518, upload-time = "2026-12-18T15:42:42.139Z" },
+]
+
+[[package]]
 name = "aiohttp-docs"
 version = "0.0.6"
 source = { editable = "." }
 dependencies = [
     { name = "aiohttp" },
     { name = "pydantic" },
+]
+
+[package.optional-dependencies]
+di = [
+    { name = "aiohttp-di" },
 ]
 
 [package.dev-dependencies]
@@ -160,8 +177,10 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "aiohttp", specifier = ">=3.14.3,<4.0.0" },
+    { name = "aiohttp-di", marker = "extra == 'di'", specifier = ">=0.0.1,<1.0.0" },
     { name = "pydantic", specifier = ">=2.12.0,<3.0.0" },
 ]
+provides-extras = ["di"]
 
 [package.metadata.requires-dev]
 dev = [

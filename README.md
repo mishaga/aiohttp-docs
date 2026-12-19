@@ -17,6 +17,12 @@ builds the full spec and serves both the JSON endpoint and the interactive Swagg
 pip install aiohttp-docs
 ```
 
+With [dependency injection](#dependency-injection-in-baseview) for `BaseView`:
+
+```bash
+pip install aiohttp-docs[di]
+```
+
 
 ## Quick start
 
@@ -506,6 +512,59 @@ class MyBaseView(BaseView):
 ```
 
 To change the response of one method, describe it in `response_models` of `@docs()`.
+
+#### Dependency injection in `BaseView`
+
+`InjectableBaseView` is `BaseView` whose `__init__` receives services, repositories and clients from
+[aiohttp-di](https://pypi.org/project/aiohttp-di/). It requires the `di` extra: `pip install aiohttp-docs[di]`.
+
+```python
+from aiohttp import web
+from aiohttp_di import provide, validate_views
+from pydantic import BaseModel
+
+from aiohttp_docs import Info, setup_docs
+from aiohttp_docs.di import InjectableBaseView
+
+
+class UserPath(BaseModel):
+    user_id: int
+
+
+class User(BaseModel):
+    id: int
+    name: str
+
+
+class UsersRepository:
+    async def get(self, user_id: int) -> User:
+        return User(id=user_id, name="John")
+
+
+class UserView(InjectableBaseView):
+    def __init__(self, request: web.Request, users_repository: UsersRepository) -> None:
+        super().__init__(request)
+        self.__users_repository = users_repository
+
+    async def get(self, path: UserPath) -> User:
+        return await self.__users_repository.get(path.user_id)
+
+
+def main() -> None:
+    app = web.Application()
+    app.router.add_view("/users/{user_id}", UserView)
+    provide(app, UsersRepository, factory=UsersRepository)
+    validate_views(app)
+    setup_docs(app, info=Info(title="My API", version="0.1.0"))
+    web.run_app(app)
+
+
+if __name__ == "__main__":
+    main()
+```
+
+Dependencies are injected into `__init__`, and data of the request into methods, as in `BaseView`.
+In tests the view can be created with explicit dependencies: `UserView(request, users_repository=fake)`.
 
 
 ### Deprecating endpoints

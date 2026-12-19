@@ -12,7 +12,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ```bash
 # Setup
-uv venv && make deps       # Create venv and install all dependencies
+uv venv && make deps       # Create venv and install all dependencies, extras included
 make pre-commit            # Install pre-commit hooks (ruff format + check)
 
 # Development
@@ -54,6 +54,8 @@ uv run -m tools.update_swagger_ui
 ### BaseView
 
 `BaseView` (`_base_view.py`) is a `web.View` whose methods declare `path`, `query`, `header`, `cookie`, `body` arguments annotated with Pydantic models, and return a model (status 200), a `(model, status)` tuple or `web.Response`. Signatures are inspected in `__init_subclass__` (`_handler_helpers.py`), so mistakes raise `TypeError` on import. Data is read and validated in `_request_helpers.py`; invalid data gives `InvalidRequestError` (`_exceptions.py`), a subclass of `HTTPBadRequest` with JSON errors, which keeps the argument and the original error for middlewares. The `check_access()` hook is called after the check of the method (405) and before the data is read. All its methods are documented by annotations (`get_base_view_route_info` in `_route_helpers.py`), `@docs(...)` is optional and takes precedence; its `response_models` are merged with the annotated ones status by status. Models returned with a status which is not a `Literal` are not documented. Methods with arguments also get the responses from the `get_invalid_request_responses()` class method, which can be overridden; by default it is 400 with `ValidationErrorResponse` (`_error_models.py`), the model must match `render_errors()` in `_request_helpers.py`
+
+`InjectableBaseView` (`di/_injectable_base_view.py`) is `BaseView` combined with `InjectableView` of [aiohttp-di](https://pypi.org/project/aiohttp-di/), so its `__init__` receives dependencies. aiohttp-di is an optional dependency (the `di` extra), so the class lives in the `aiohttp_docs.di` subpackage and is not imported by `aiohttp_docs/__init__.py`; without aiohttp-di the import of `aiohttp_docs.di` raises `ModuleNotFoundError` with a hint how to install it. CI installs all extras
 
 ### Key Design Decisions
 
