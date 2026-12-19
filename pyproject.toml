@@ -32,7 +32,7 @@ dependencies = [
 
 [project.optional-dependencies]
 di = [
-    "aiohttp-di>=0.0.1,<1.0.0",
+    "aiohttp-di>=0.0.2,<1.0.0",
 ]
 
 [project.urls]
