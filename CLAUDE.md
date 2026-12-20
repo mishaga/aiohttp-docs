@@ -34,6 +34,10 @@ uv run -m examples.comprehensive
 uv run -m tools.update_swagger_ui
 ```
 
+## Release
+
+The version lives only in `pyproject.toml` (`uv version --bump patch` raises it). `.github/workflows/release.yml` runs on every push to main: it calls `ci.yml`, and if there is no GitHub release with the version yet, it builds the package, publishes it to PyPI (trusted publishing, the `pypi` environment), and creates the tag and the release, named by the bare version (`0.0.8`, no `v`). A push without a new version only runs CI
+
 ## Architecture
 
 ### Public API
