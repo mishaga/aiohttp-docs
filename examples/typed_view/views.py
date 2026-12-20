@@ -7,7 +7,7 @@ from typing import Literal
 
 from aiohttp import web
 
-from aiohttp_docs import BaseView, Response, docs
+from aiohttp_docs import Response, TypedView, docs
 
 from .constants import USERS
 from .models import User, UserCreate, UserFilters, UserPath, Users
@@ -15,7 +15,7 @@ from .models import User, UserCreate, UserFilters, UserPath, Users
 logger = logging.getLogger()
 
 
-class UsersView(BaseView):
+class UsersView(TypedView):
     """View for a list of users."""
 
     @docs(summary="List users")
@@ -47,7 +47,7 @@ class UsersView(BaseView):
         return user, HTTPStatus.CREATED
 
 
-class UserView(BaseView):
+class UserView(TypedView):
     """View for one user."""
 
     @docs(

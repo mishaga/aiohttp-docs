@@ -1,4 +1,4 @@
-"""`BaseView` with dependency injection."""
+"""`TypedView` with dependency injection."""
 
 try:
     from aiohttp_di import InjectableView
@@ -8,13 +8,13 @@ except ModuleNotFoundError as e:
     msg = "aiohttp_docs.di requires aiohttp-di, install it with `pip install aiohttp-docs[di]`"
     raise ModuleNotFoundError(msg, name=e.name) from e
 
-from aiohttp_docs import BaseView
+from aiohttp_docs import TypedView
 
 
-class InjectableBaseView(InjectableView, BaseView):
-    """`BaseView` whose `__init__` parameters after the request are injected by aiohttp-di.
+class InjectableTypedView(InjectableView, TypedView):
+    """`TypedView` whose `__init__` parameters after the request are injected by aiohttp-di.
 
-        class UserView(InjectableBaseView):
+        class UserView(InjectableTypedView):
             def __init__(self, request: web.Request, users_repository: UsersRepository) -> None:
                 super().__init__(request)
                 self.__users_repository = users_repository

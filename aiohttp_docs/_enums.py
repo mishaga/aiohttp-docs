@@ -14,7 +14,7 @@ class ParameterType(StrEnum):
 
 
 class HandlerArgument(StrEnum):
-    """Arguments which `BaseView` can pass to a handler, in the order they are validated."""
+    """Arguments which `TypedView` can pass to a handler, in the order they are validated."""
 
     PATH = "path"
     QUERY = "query"

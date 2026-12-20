@@ -12,7 +12,7 @@ from ._handler_helpers import get_argument_models
 from ._request_helpers import parse_argument
 
 
-class BaseView(web.View):
+class TypedView(web.View):
     """Class-based view, whose methods take Pydantic models and return them.
 
     A method gets only the arguments it declares: `path`, `query`, `header`, `cookie`, `body` (JSON).

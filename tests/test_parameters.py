@@ -4,10 +4,10 @@ import pytest
 from aiohttp import web
 
 from aiohttp_docs import ApiEndpoint, Callback, Components, Info, Parameter, ParameterType, Reference, setup_docs
-from tests.base_views import StatusView
 from tests.handlers import make_handler
 from tests.models import AliasedPathParams, NullExampleParams, PathParams, QueryParams
 from tests.spec_loader import SpecLoader
+from tests.typed_views import StatusView
 
 
 async def test_query_parameters(load_spec: SpecLoader) -> None:
@@ -149,7 +149,7 @@ async def test_path_parameter_not_in_path(docs: ApiEndpoint) -> None:
         await web.AppRunner(app).setup()
 
 
-async def test_base_view_path_parameter_not_in_path() -> None:
+async def test_typed_view_path_parameter_not_in_path() -> None:
     app = web.Application()
     app.router.add_view("/users/{id}", StatusView)
     setup_docs(app, info=Info(title="Test", version="1"))

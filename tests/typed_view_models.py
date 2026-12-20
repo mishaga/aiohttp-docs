@@ -1,4 +1,4 @@
-"""Models for tests of `BaseView`."""
+"""Models for tests of `TypedView`."""
 
 from __future__ import annotations
 

@@ -17,7 +17,7 @@ builds the full spec and serves both the JSON endpoint and the interactive Swagg
 pip install aiohttp-docs
 ```
 
-With [dependency injection](#dependency-injection-in-baseview) for `BaseView`:
+With [dependency injection](#dependency-injection-in-typedview) for `TypedView`:
 
 ```bash
 pip install aiohttp-docs[di]
@@ -314,9 +314,9 @@ if __name__ == "__main__":
 ```
 
 
-### BaseView: Pydantic models instead of requests and responses
+### TypedView: Pydantic models instead of requests and responses
 
-Methods of `BaseView` declare what they need from a request, and return a Pydantic model, which is serialized to JSON
+Methods of `TypedView` declare what they need from a request, and return a Pydantic model, which is serialized to JSON
 (by alias).
 
 ```python
@@ -327,7 +327,7 @@ from typing import Literal
 from aiohttp import web
 from pydantic import BaseModel, RootModel
 
-from aiohttp_docs import BaseView, Info, setup_docs
+from aiohttp_docs import Info, TypedView, setup_docs
 
 
 class UserFilters(BaseModel):
@@ -349,7 +349,7 @@ class Users(RootModel[list[User]]):
     pass
 
 
-class UsersView(BaseView):
+class UsersView(TypedView):
     async def get(self, query: UserFilters) -> Users:
         return Users([User(id=user_id, name="John", created_at=datetime.now(tz=UTC)) for user_id in query.ids])
 
@@ -419,7 +419,7 @@ async def errors_middleware(request: web.Request, handler: Handler) -> web.Strea
         return web.json_response({"message": message}, status=HTTPStatus.UNPROCESSABLE_ENTITY)
 ```
 
-#### Access to `BaseView`
+#### Access to `TypedView`
 
 Override `check_access()` to reject requests before their data is read and validated, for example in a common parent
 of your views. It isn't called for methods which the view doesn't have, the response to them is `405 Method Not Allowed`.
@@ -427,10 +427,10 @@ of your views. It isn't called for methods which the view doesn't have, the resp
 ```python
 from aiohttp import web
 
-from aiohttp_docs import BaseView
+from aiohttp_docs import TypedView
 
 
-class AuthorizedView(BaseView):
+class AuthorizedView(TypedView):
     async def check_access(self) -> None:
         if self.request.headers.get("Authorization") != "Bearer secret":
             raise web.HTTPUnauthorized
@@ -438,9 +438,9 @@ class AuthorizedView(BaseView):
 
 It doesn't affect the documentation, describe `security` in `@docs()` or `setup_docs()`.
 
-#### Documentation of `BaseView`
+#### Documentation of `TypedView`
 
-All methods of `BaseView` are documented by their annotations, even without `@docs()`: arguments become parameters and
+All methods of `TypedView` are documented by their annotations, even without `@docs()`: arguments become parameters and
 a request body, returned models become responses, and a docstring becomes a description.
 
 | Annotation | Documented response |
@@ -463,7 +463,7 @@ from typing import Literal
 from aiohttp import web
 from pydantic import BaseModel
 
-from aiohttp_docs import BaseView, Response, docs
+from aiohttp_docs import Response, TypedView, docs
 
 
 class UserPath(BaseModel):
@@ -474,7 +474,7 @@ class User(BaseModel):
     id: int
 
 
-class UserView(BaseView):
+class UserView(TypedView):
     @docs(
         tags=["Users"],
         summary="Create a user",
@@ -498,14 +498,14 @@ from http import HTTPStatus
 
 from pydantic import BaseModel
 
-from aiohttp_docs import BaseView, Response, Responses
+from aiohttp_docs import Response, Responses, TypedView
 
 
 class ErrorResponse(BaseModel):
     message: str
 
 
-class MyBaseView(BaseView):
+class MyBaseView(TypedView):
     @classmethod
     def get_invalid_request_responses(cls) -> Responses:
         return {HTTPStatus.UNPROCESSABLE_ENTITY: Response(model=ErrorResponse, description="Invalid data")}
@@ -513,9 +513,9 @@ class MyBaseView(BaseView):
 
 To change the response of one method, describe it in `response_models` of `@docs()`.
 
-#### Dependency injection in `BaseView`
+#### Dependency injection in `TypedView`
 
-`InjectableBaseView` is `BaseView` whose `__init__` receives services, repositories and clients from
+`InjectableTypedView` is `TypedView` whose `__init__` receives services, repositories and clients from
 [aiohttp-di](https://pypi.org/project/aiohttp-di/). It requires the `di` extra: `pip install aiohttp-docs[di]`.
 
 ```python
@@ -524,7 +524,7 @@ from aiohttp_di import provide, validate_views
 from pydantic import BaseModel
 
 from aiohttp_docs import Info, setup_docs
-from aiohttp_docs.di import InjectableBaseView
+from aiohttp_docs.di import InjectableTypedView
 
 
 class UserPath(BaseModel):
@@ -541,7 +541,7 @@ class UsersRepository:
         return User(id=user_id, name="John")
 
 
-class UserView(InjectableBaseView):
+class UserView(InjectableTypedView):
     def __init__(self, request: web.Request, users_repository: UsersRepository) -> None:
         super().__init__(request)
         self.__users_repository = users_repository
@@ -563,7 +563,7 @@ if __name__ == "__main__":
     main()
 ```
 
-Dependencies are injected into `__init__`, and data of the request into methods, as in `BaseView`.
+Dependencies are injected into `__init__`, and data of the request into methods, as in `TypedView`.
 In tests the view can be created with explicit dependencies: `UserView(request, users_repository=fake)`.
 
 

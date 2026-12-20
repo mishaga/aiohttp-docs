@@ -4,7 +4,6 @@ from collections.abc import Generator
 from aiohttp import hdrs, web
 from aiohttp.web_urldispatcher import AbstractRoute
 
-from ._base_view import BaseView
 from ._callback_helpers import add_callback_infos, get_callback_info, get_webhook_infos
 from ._component_helpers import build_components
 from ._component_models import Components
@@ -15,7 +14,7 @@ from ._link_helpers import validate_links, validate_operation_ids
 from ._operation_builder import build_paths
 from ._path_helpers import add_missing_path_parameters, validate_path_parameters
 from ._reference_helpers import validate_references
-from ._route_helpers import drop_shadowed_routes, get_base_view_route_info, get_route_info, get_route_methods
+from ._route_helpers import drop_shadowed_routes, get_route_info, get_route_methods, get_typed_view_route_info
 from ._schema_collector import SchemaCollector
 from ._security_helpers import validate_security_names
 from ._spec_models import (
@@ -28,6 +27,7 @@ from ._spec_models import (
     Tag,
 )
 from ._tag_helpers import validate_tags
+from ._typed_view import TypedView
 from ._wrapped_handler_helpers import get_handler_docs
 
 
@@ -106,10 +106,10 @@ def extract_route_info(route: AbstractRoute) -> Generator[RouteInfo]:
             handler = getattr(route.handler, method.lower(), None)
             if handler is None or method not in hdrs.METH_ALL:  # views respond with 405 to the other methods
                 continue
-            if issubclass(route.handler, BaseView):
+            if issubclass(route.handler, TypedView):
                 # the other methods are not allowed by the view
                 if method in route.handler._argument_models:  # noqa: SLF001
-                    yield get_base_view_route_info(method=method, path=path, handler=handler, view=route.handler)
+                    yield get_typed_view_route_info(method=method, path=path, handler=handler, view=route.handler)
             elif (docs := get_handler_docs(handler)) is not None:
                 yield get_route_info(method=method, path=path, handler=handler, docs=docs)
 

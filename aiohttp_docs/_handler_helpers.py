@@ -1,4 +1,4 @@
-"""Helpers for handlers of `BaseView`."""
+"""Helpers for handlers of `TypedView`."""
 
 import inspect
 from collections.abc import Callable, Generator

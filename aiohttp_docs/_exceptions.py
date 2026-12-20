@@ -7,7 +7,7 @@ from ._enums import HandlerArgument
 
 
 class InvalidRequestError(web.HTTPBadRequest):
-    """Data of a request doesn't match a model, it is raised by `BaseView`.
+    """Data of a request doesn't match a model, it is raised by `TypedView`.
 
     It is a ready response with the status 400. Catch it in a middleware to respond in another format.
 

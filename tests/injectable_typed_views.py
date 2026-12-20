@@ -1,9 +1,9 @@
-"""Views for tests of `InjectableBaseView`."""
+"""Views for tests of `InjectableTypedView`."""
 
 from aiohttp import web
 from pydantic import BaseModel
 
-from aiohttp_docs.di import InjectableBaseView
+from aiohttp_docs.di import InjectableTypedView
 
 
 class Greeter:
@@ -22,7 +22,7 @@ class Greeting(BaseModel):
     text: str
 
 
-class GreetingView(InjectableBaseView):
+class GreetingView(InjectableTypedView):
     def __init__(self, request: web.Request, greeter: Greeter) -> None:
         super().__init__(request)
         self.__greeter = greeter

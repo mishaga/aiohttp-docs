@@ -1,4 +1,4 @@
-"""`InjectableBaseView`: `BaseView` which receives its dependencies from aiohttp-di.
+"""`InjectableTypedView`: `TypedView` which receives its dependencies from aiohttp-di.
 
 It requires the `di` extra: `pip install aiohttp-docs[di]`.
 Run `uv run -m examples.dependency_injection` and open http://localhost:8080/api/docs
