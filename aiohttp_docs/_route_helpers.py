@@ -7,12 +7,12 @@ from aiohttp import hdrs
 from aiohttp.typedefs import Handler
 from aiohttp.web_urldispatcher import AbstractRoute
 
-from ._base_view import BaseView
 from ._doc_models import ApiEndpoint
 from ._doc_validators import validate_responses
 from ._handler_helpers import get_argument_models, get_response_models
 from ._inner_models import ResponseInfo, RouteInfo
 from ._response_helpers import merge_responses
+from ._typed_view import TypedView
 from ._wrapped_handler_helpers import get_handler_docs
 
 
@@ -50,8 +50,8 @@ def get_route_info(*, method: str, path: str, handler: Handler, docs: ApiEndpoin
     )
 
 
-def get_base_view_route_info(*, method: str, path: str, handler: Handler, view: type[BaseView]) -> RouteInfo:
-    """Describe a method of `BaseView` by its annotations. If there is also `@docs()`, it takes precedence."""
+def get_typed_view_route_info(*, method: str, path: str, handler: Handler, view: type[TypedView]) -> RouteInfo:
+    """Describe a method of `TypedView` by its annotations. If there is also `@docs()`, it takes precedence."""
     docs = get_handler_docs(handler) or ApiEndpoint()
     argument_models = get_argument_models(handler)
     argument_docs = {f"{argument}_model": model for argument, model in argument_models.items()}
@@ -77,7 +77,7 @@ def get_base_view_route_info(*, method: str, path: str, handler: Handler, view: 
     )
 
 
-def get_invalid_request_responses(view: type[BaseView]) -> dict[int, ResponseInfo]:
+def get_invalid_request_responses(view: type[TypedView]) -> dict[int, ResponseInfo]:
     """Return responses to invalid requests, the view may override them."""
     responses = view.get_invalid_request_responses()
     validate_responses(responses)

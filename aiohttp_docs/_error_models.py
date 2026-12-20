@@ -15,6 +15,6 @@ class ValidationErrorItem(BaseModel):
 
 
 class ValidationErrorResponse(BaseModel):
-    """Response of `BaseView` to an invalid request."""
+    """Response of `TypedView` to an invalid request."""
 
     errors: list[ValidationErrorItem]

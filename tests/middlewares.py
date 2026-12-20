@@ -1,4 +1,4 @@
-"""Middlewares for tests of `BaseView`."""
+"""Middlewares for tests of `TypedView`."""
 
 from http import HTTPStatus
 

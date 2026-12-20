@@ -1,4 +1,4 @@
-"""Views for tests of `BaseView`."""
+"""Views for tests of `TypedView`."""
 
 from http import HTTPStatus
 from typing import Literal
@@ -6,8 +6,9 @@ from typing import Literal
 from aiohttp import web
 from pydantic import BaseModel
 
-from aiohttp_docs import BaseView, Reference, Response, Responses, docs
-from tests.base_view_models import (
+from aiohttp_docs import Reference, Response, Responses, TypedView, docs
+from tests.models import Simple
+from tests.typed_view_models import (
     Aliased,
     Created,
     CustomError,
@@ -21,10 +22,9 @@ from tests.base_view_models import (
     UserPath,
     UserQuery,
 )
-from tests.models import Simple
 
 
-class EchoView(BaseView):
+class EchoView(TypedView):
     async def get(self, query: UserQuery) -> Echo:
         return Echo(query=query)
 
@@ -54,7 +54,7 @@ class ChildView(EchoView):
         return Simple(id=path.user_id)
 
 
-class StatusView(BaseView):
+class StatusView(TypedView):
     async def get(self, path: UserPath) -> Simple | tuple[Aliased, Literal[HTTPStatus.NOT_FOUND]]:
         if path.user_id == 0:
             return Aliased(created_at=1), HTTPStatus.NOT_FOUND
@@ -64,12 +64,12 @@ class StatusView(BaseView):
         return Simple(id=1), 201
 
 
-class FilterView(BaseView):
+class FilterView(TypedView):
     async def get(self, query: FilterQuery) -> FilterQuery:
         return query
 
 
-class AnnotatedView(BaseView):
+class AnnotatedView(TypedView):
     async def get(self, query: UserQuery, path: UserPath, header: UserHeader, cookie: UserCookie) -> Simple:
         """Return something."""
 
@@ -88,7 +88,7 @@ class AnnotatedView(BaseView):
     async def purge(self) -> Simple: ...
 
 
-class DocumentedView(BaseView):
+class DocumentedView(TypedView):
     @docs(tags=["Users"])
     async def get(self, path: UserPath) -> Simple: ...
 
@@ -103,7 +103,7 @@ class DocumentedView(BaseView):
     async def post(self, body: UserBody) -> Simple | Created[Simple]: ...
 
 
-class InvalidRequestView(BaseView):
+class InvalidRequestView(TypedView):
     async def get(self, path: UserPath) -> Simple: ...
 
     async def post(self, path: UserPath) -> Simple | tuple[Aliased, Literal[400]]: ...
@@ -145,7 +145,7 @@ class BrokenInvalidRequestView(InvalidRequestView):
         return {400: {"desc": "Typo"}}
 
 
-class ProtectedView(BaseView):
+class ProtectedView(TypedView):
     async def check_access(self) -> None:
         if "Authorization" not in self.request.headers:
             assert self.request._read_bytes is None  # noqa: SLF001
@@ -155,7 +155,7 @@ class ProtectedView(BaseView):
         return body
 
 
-class BrokenView(BaseView):
+class BrokenView(TypedView):
     async def get(self) -> dict:
         return {}
 

@@ -6,13 +6,13 @@ from typing import Literal
 from aiohttp import web
 
 from aiohttp_docs import Response, docs
-from aiohttp_docs.di import InjectableBaseView
+from aiohttp_docs.di import InjectableTypedView
 
 from .models import User, UserCreate, UserPath, Users
 from .repository import UsersRepository
 
 
-class UsersView(InjectableBaseView):
+class UsersView(InjectableTypedView):
     """View for a list of users."""
 
     def __init__(self, request: web.Request, users_repository: UsersRepository) -> None:
@@ -29,7 +29,7 @@ class UsersView(InjectableBaseView):
         return await self.__users_repository.create(body.name), HTTPStatus.CREATED
 
 
-class UserView(InjectableBaseView):
+class UserView(InjectableTypedView):
     """View for one user."""
 
     def __init__(self, request: web.Request, users_repository: UsersRepository) -> None:

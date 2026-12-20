@@ -5,11 +5,11 @@ from aiohttp import web
 from aiohttp.test_utils import TestClient
 from pytest_aiohttp.plugin import AiohttpClient
 
-from aiohttp_docs import BaseView, HandlerArgument, InvalidRequestError
+from aiohttp_docs import HandlerArgument, InvalidRequestError, TypedView
 from aiohttp_docs._error_models import ValidationErrorResponse
-from tests.base_views import BrokenView, ChildView, EchoView, FilterView, ProtectedView, StatusView
 from tests.middlewares import invalid_request_middleware
 from tests.models import Simple
+from tests.typed_views import BrokenView, ChildView, EchoView, FilterView, ProtectedView, StatusView
 
 REQUEST_ID = {"x-request-ID": "7"}
 
@@ -239,24 +239,24 @@ async def test_handler_mistakes_are_server_errors(client: TestClient, method: st
 def test_unknown_argument() -> None:
     with pytest.raises(TypeError, match=r"`qeury` of .*get\(\) is unknown\. Allowed arguments: path, query, header"):
 
-        class _View(BaseView):
+        class _View(TypedView):
             async def get(self, qeury: Simple) -> Simple: ...
 
 
 def test_argument_without_model() -> None:
     with pytest.raises(TypeError, match=r"`query` of .* must be annotated with a Pydantic model"):
 
-        class _View(BaseView):
+        class _View(TypedView):
             async def get(self, query) -> Simple: ...  # noqa: ANN001
 
     with pytest.raises(TypeError, match=r"`body` of .* must be annotated with a Pydantic model"):
 
-        class _OtherView(BaseView):
+        class _OtherView(TypedView):
             async def post(self, body: dict) -> Simple: ...
 
 
 def test_positional_argument() -> None:
     with pytest.raises(TypeError, match=r"`query` of .* must accept a keyword"):
 
-        class _View(BaseView):
+        class _View(TypedView):
             async def get(self, query: Simple, /) -> Simple: ...

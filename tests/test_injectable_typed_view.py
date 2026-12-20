@@ -7,9 +7,9 @@ from aiohttp.test_utils import TestClient, make_mocked_request
 from aiohttp_di import MissingDependencyError, provide, validate_views
 from pytest_aiohttp.plugin import AiohttpClient
 
-from aiohttp_docs import BaseView
-from aiohttp_docs.di import InjectableBaseView
-from tests.injectable_base_views import Greeter, GreetingView
+from aiohttp_docs import TypedView
+from aiohttp_docs.di import InjectableTypedView
+from tests.injectable_typed_views import Greeter, GreetingView
 from tests.spec_loader import SpecLoader
 
 
@@ -22,8 +22,8 @@ async def client(aiohttp_client: AiohttpClient) -> TestClient:
     return await aiohttp_client(app)
 
 
-def test_is_base_view() -> None:
-    assert issubclass(InjectableBaseView, BaseView)
+def test_is_typed_view() -> None:
+    assert issubclass(InjectableTypedView, TypedView)
 
 
 async def test_dependency_is_injected(client: TestClient) -> None:

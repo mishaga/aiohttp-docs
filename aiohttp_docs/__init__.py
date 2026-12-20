@@ -1,6 +1,5 @@
 """aiohttp docs."""
 
-from ._base_view import BaseView
 from ._component_models import Components
 from ._decorator import docs
 from ._doc_models import ApiEndpoint, Callback, RequestBody, Response, Responses, Webhook
@@ -31,10 +30,10 @@ from ._spec_models import (
     ServerVariable,
     Tag,
 )
+from ._typed_view import TypedView
 
 __all__ = (
     "ApiEndpoint",
-    "BaseView",
     "Callback",
     "Components",
     "Contact",
@@ -68,6 +67,7 @@ __all__ = (
     "ServerVariable",
     "SwaggerLayout",
     "Tag",
+    "TypedView",
     "Webhook",
     "docs",
     "setup_docs",

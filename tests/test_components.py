@@ -17,10 +17,10 @@ from aiohttp_docs import (
     Response,
     setup_docs,
 )
-from tests.base_views import ReferencedInvalidRequestView
 from tests.handlers import make_handler
 from tests.models import ReferencedExampleParams, Simple, WithComputedField
 from tests.spec_loader import SpecLoader
+from tests.typed_views import ReferencedInvalidRequestView
 
 SIMPLE = {"schema": {"$ref": "#/components/schemas/Simple"}}
 
@@ -149,7 +149,7 @@ async def test_empty_components(load_spec: SpecLoader) -> None:
     assert "components" not in await load_spec(components=Components())
 
 
-async def test_reference_in_base_view(load_spec: SpecLoader) -> None:
+async def test_reference_in_typed_view(load_spec: SpecLoader) -> None:
     spec = await load_spec(
         web.view("/{user_id}", ReferencedInvalidRequestView),
         components=Components(responses={"Invalid": Simple}),

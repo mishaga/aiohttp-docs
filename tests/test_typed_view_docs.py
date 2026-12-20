@@ -3,8 +3,9 @@ from typing import Any
 import pytest
 from aiohttp import web
 
-from aiohttp_docs import BaseView, Info, docs, setup_docs
-from tests.base_views import (
+from aiohttp_docs import Info, TypedView, docs, setup_docs
+from tests.spec_loader import SpecLoader
+from tests.typed_views import (
     AnnotatedView,
     BrokenInvalidRequestView,
     ChildView,
@@ -13,7 +14,6 @@ from tests.base_views import (
     InvalidRequestView,
     NoInvalidRequestView,
 )
-from tests.spec_loader import SpecLoader
 
 SIMPLE = {"$ref": "#/components/schemas/Simple"}
 ALIASED = {"$ref": "#/components/schemas/Aliased"}
@@ -151,7 +151,7 @@ async def test_docs_decorator_is_merged_with_annotations(load_spec: SpecLoader) 
 )
 async def test_invalid_request_responses(
     load_spec: SpecLoader,
-    view: type[BaseView],
+    view: type[TypedView],
     expected: dict[str, Any],
 ) -> None:
     spec = await load_spec(web.view("/{user_id}", view))

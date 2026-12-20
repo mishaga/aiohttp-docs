@@ -19,8 +19,8 @@ uv run -m examples.quick_start
 | [path_and_query_parameters](path_and_query_parameters) | Aliases, defaults, enums, examples, deprecated and hidden parameters |
 | [headers_and_cookies](headers_and_cookies) | Header and cookie parameters |
 | [class_based_views](class_based_views) | Methods of `web.View` |
-| [base_view](base_view) | `BaseView`: methods take and return Pydantic models, and are documented by annotations |
-| [dependency_injection](dependency_injection) | `InjectableBaseView`: `BaseView` with dependencies from [aiohttp-di](https://pypi.org/project/aiohttp-di/) |
+| [typed_view](typed_view) | `TypedView`: methods take and return Pydantic models, and are documented by annotations |
+| [dependency_injection](dependency_injection) | `InjectableTypedView`: `TypedView` with dependencies from [aiohttp-di](https://pypi.org/project/aiohttp-di/) |
 | [controllers](controllers) | Bound methods as handlers |
 | [http_methods](http_methods) | `QUERY`, custom methods, all methods at once (`*`) |
 | [deprecated_endpoints](deprecated_endpoints) | `deprecated=True`, `@warnings.deprecated`, deprecated fields |
