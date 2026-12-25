@@ -61,6 +61,6 @@ async def test_redirect_page_is_served(aiohttp_client: AiohttpClient) -> None:
     client = await aiohttp_client(app)
 
     html = await (await client.get("/api/docs")).text()
-    assert 'oauth2RedirectUrl: new URL("/assets/oauth2-redirect.html", window.location.href).href' in html
+    assert 'oauth2RedirectUrl: new URL("../assets/oauth2-redirect.html", window.location.href).href' in html
     assert (await client.get("/assets/oauth2-redirect.html")).status == 200
     assert (await client.get("/assets/oauth2-redirect.js")).status == 200

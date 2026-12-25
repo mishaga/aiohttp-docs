@@ -3,7 +3,7 @@ from pathlib import Path
 
 import aiohttp
 
-from ._constants import GITHUB_DOWNLOAD_FILE_TIMEOUT
+from ._constants import NPM_REGISTRY_DOWNLOAD_FILE_TIMEOUT
 
 logger = logging.getLogger()
 
@@ -22,7 +22,7 @@ async def download_archive(url: str, target_path: Path) -> None:
 
     try:
         await _download_archive(url, target_path)
-    except (OSError, aiohttp.ClientResponseError) as e:
+    except (OSError, aiohttp.ClientError) as e:
         logger.exception("Failed to download %s", url)
         msg = f"Download failed: {e}"
         raise ValueError(msg) from e
@@ -33,7 +33,7 @@ async def download_archive(url: str, target_path: Path) -> None:
 async def _download_archive(url: str, target_path: Path) -> None:
     async with (
         aiohttp.ClientSession() as session,
-        session.get(url=url, timeout=GITHUB_DOWNLOAD_FILE_TIMEOUT) as resp,
+        session.get(url=url, timeout=NPM_REGISTRY_DOWNLOAD_FILE_TIMEOUT) as resp,
     ):
         resp.raise_for_status()
         target_path.write_bytes(await resp.read())  # noqa: ASYNC240

@@ -112,6 +112,14 @@ if __name__ == "__main__":
 
 After starting the server, open `http://127.0.0.1:8080/api/docs` to see the Swagger UI.
 
+The page refers to the specification and to its static files by relative addresses, so it also works behind
+a reverse proxy which adds a prefix to paths of the app (e.g. `/my-service/api/docs`).
+For requests sent from the page to get the prefix too, describe it in `servers`:
+
+```python
+setup_docs(app, info=Info(title="My API", version="0.1.0"), servers=[Server(url="/my-service")])
+```
+
 Handlers wrapped in `functools.partial` are documented too, e.g. `partial(users_me, db=db)`.
 
 ### Documentation (and validation) based on types
