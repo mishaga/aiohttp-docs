@@ -90,6 +90,13 @@ async def test_query_with_special_collections(
     assert (await response.json())[field] == expected
 
 
+async def test_flag_is_one_value(client: TestClient) -> None:
+    response = await client.get("/filter?permission=2")
+
+    assert response.status == 200, await response.text()
+    assert (await response.json())["permission"] == 2
+
+
 async def test_repeated_headers(client: TestClient) -> None:
     headers = [*REQUEST_ID.items(), ("X-Version", "1, 2"), ("X-Version", "3")]
     response = await client.patch("/users/5", headers=headers)
@@ -139,8 +146,9 @@ async def test_web_response(client: TestClient) -> None:
         ("POST", "/users/5", {"json": {"name": "John"}}, ["header", "X-Request-Id"]),
         ("POST", "/users/5", {"headers": {**REQUEST_ID, "Cookie": "theme=secret"}}, ["cookie", "theme"]),
         ("POST", "/users/5", {"json": {"name": "J"}, "headers": REQUEST_ID}, ["body", "name"]),
-        ("POST", "/users/5", {"data": b"{", "headers": REQUEST_ID}, ["body"]),
+        ("POST", "/users/5", {"data": b"{", "headers": {**REQUEST_ID, "Content-Type": "application/json"}}, ["body"]),
         ("POST", "/users/5", {"headers": REQUEST_ID}, ["body"]),
+        ("POST", "/users/5", {"headers": {**REQUEST_ID, "Content-Type": "text/plain"}}, ["body"]),  # no body
     ],
 )
 async def test_invalid_request(
@@ -160,6 +168,33 @@ async def test_invalid_request(
     assert error["loc"] == loc
     assert "secret" not in await response.text()
     ValidationErrorResponse.model_validate_json(await response.read(), strict=True, extra="forbid")
+
+
+@pytest.mark.parametrize(
+    ("content_type", "status"),
+    [
+        ("application/json", 200),
+        ("Application/JSON; charset=utf-8", 200),
+        ("application/merge-patch+json", 200),
+        ("text/plain", 415),  # a browser sends the next ones from a page of another site, cookies included
+        ("application/x-www-form-urlencoded", 415),
+        ("multipart/form-data; boundary=x", 415),
+        (None, 415),
+        ("text/json", 415),
+        ("application/jsonp", 415),
+    ],
+)
+async def test_body_content_type(client: TestClient, content_type: str | None, status: int) -> None:
+    response = await client.put(
+        "/users/5",
+        data=b'[{"name": "John"}]',
+        headers={"Content-Type": content_type} if content_type else {},
+        skip_auto_headers=["Content-Type"],
+    )
+
+    assert response.status == status
+    if status == 415:
+        assert await response.text() == "Content-Type of the request must be application/json"
 
 
 @pytest.mark.parametrize(

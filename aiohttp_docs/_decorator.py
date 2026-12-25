@@ -1,3 +1,4 @@
+import inspect
 from collections.abc import Awaitable, Callable
 from functools import wraps
 from typing import Unpack
@@ -13,6 +14,11 @@ def docs[**P, R](**doc_params: Unpack[ApiEndpoint]) -> Callable[[DecoratedFunc[P
     validate_doc_params(doc_params)
 
     def decorator(func: DecoratedFunc[P, R]) -> DecoratedFunc[P, R]:
+        if inspect.isclass(func):
+            # a decorated view would be a function for aiohttp, documented with all methods, whatever it handles
+            msg = f"@docs() is for handlers, decorate methods of {func.__qualname__} instead of the class"
+            raise TypeError(msg)
+
         setattr(func, DOCS_ATTR_NAME, doc_params)
 
         @wraps(func)

@@ -8,7 +8,7 @@ from typing import Annotated, Literal
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, Json, RootModel
 
-from tests.enums import Color  # noqa: TC001
+from tests.enums import Color, Permission  # noqa: TC001
 
 type Ids = list[int]
 type Created[T] = tuple[T, Literal[HTTPStatus.CREATED]]
@@ -39,6 +39,7 @@ class FilterQuery(BaseModel):
     json_ids: Json[list[int]] = []
     optional_json_ids: Json[list[int]] | None = None
     numbers: Numbers | None = None
+    permission: Permission | None = None
 
 
 class UserHeader(BaseModel):

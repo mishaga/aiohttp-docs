@@ -12,6 +12,15 @@ DOCS_ATTR_NAME: Final[str] = "_openapi_docs"
 # Fields of `@docs()` which accept only models, `body_model` may also be a reference
 PARAMETER_MODEL_FIELDS: Final[tuple[str, ...]] = ("path_model", "query_model", "header_model", "cookie_model")
 
+# Fields of `@docs()` which hold several values, one value instead of them is a mistake: `tags="Users"`
+LIST_FIELDS: Final[tuple[str, ...]] = ("tags", "security", "parameters")
+DICT_FIELDS: Final[tuple[str, ...]] = ("response_models", "callbacks")
+
+# A body of a request is read only if it has this media type, or the one with the suffix: `application/problem+json`
+JSON_CONTENT_TYPE: Final[str] = "application/json"
+JSON_CONTENT_TYPE_PREFIX: Final[str] = "application/"
+JSON_CONTENT_TYPE_SUFFIX: Final[str] = "+json"
+
 # A dict in `examples` of a Pydantic field is an Example Object only if it has one of them, otherwise it is a value
 EXAMPLE_VALUE_FIELDS: Final[frozenset[str]] = frozenset({"value", "external_value"})
 

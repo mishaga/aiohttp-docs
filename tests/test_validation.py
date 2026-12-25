@@ -7,6 +7,7 @@ from pydantic import ValidationError
 from aiohttp_docs import (
     ApiEndpoint,
     Info,
+    Reference,
     Response,
     SecurityRequirement,
     SecurityScheme,
@@ -15,7 +16,7 @@ from aiohttp_docs import (
     setup_docs,
 )
 from aiohttp_docs._parameter_helpers import get_parameter_examples
-from tests.handlers import make_handler
+from tests.handlers import SimpleView, make_handler
 from tests.models import Simple
 from tests.spec_loader import SpecLoader
 
@@ -47,6 +48,30 @@ def test_unknown_docs_field() -> None:
 def test_unknown_response_field() -> None:
     with pytest.raises(TypeError, match="Response for status 404 got unknown fields: desc"):
         docs(response_models={200: Simple, 404: Response(desc="Typo")})
+
+
+@pytest.mark.parametrize(
+    ("params", "message"),
+    [
+        ({"tags": "Users"}, "`tags` of docs() must be a list, not 'Users'"),
+        ({"security": {"Bearer": []}}, "`security` of docs() must be a list, not {'Bearer': []}"),
+        ({"parameters": Reference(ref="#/components/parameters/Id")}, "`parameters` of docs() must be a list, not "),
+        ({"response_models": Simple}, "`response_models` of docs() must be a dict, not "),
+        ({"callbacks": [Reference(ref="#/components/callbacks/Done")]}, "`callbacks` of docs() must be a dict, not "),
+    ],
+)
+def test_one_value_instead_of_many(params: ApiEndpoint, message: str) -> None:
+    with pytest.raises(TypeError, match=re.escape(message)):
+        docs(**params)
+
+
+def test_values_which_are_not_set() -> None:
+    docs(tags=None, security=None, response_models={200: Simple})
+
+
+def test_decorated_class() -> None:
+    with pytest.raises(TypeError, match=r"decorate methods of SimpleView instead of the class"):
+        docs(tags=["Users"])(SimpleView)
 
 
 async def test_undefined_endpoint_scheme() -> None:

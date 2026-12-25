@@ -17,6 +17,7 @@ class TypedView(web.View):
 
     A method gets only the arguments it declares: `path`, `query`, `header`, `cookie`, `body` (JSON).
     If the data is invalid, the method is not called, and the response is 400 Bad Request.
+    A body is read only if `Content-Type` of the request is JSON, otherwise the response is 415 Unsupported Media Type.
     A returned model is serialized to JSON. To set a status return a tuple: `return model, HTTPStatus.CREATED`.
     To set headers, or to return something else, return `web.Response`.
 
