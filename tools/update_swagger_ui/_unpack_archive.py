@@ -1,19 +1,19 @@
 import logging
 import tarfile
-from pathlib import Path
+from fnmatch import fnmatchcase
+from pathlib import Path, PurePosixPath
+
+from ._constants import ARCHIVE_ROOT_DIR, SKIPPED_FILE_PATTERNS
 
 logger = logging.getLogger()
 
 
 def unpack_archive(tar_path: Path, target_dir: Path) -> None:
-    """Unpack a tar file to a directory.
+    """Unpack files of Swagger UI from an archive of the package to a directory.
 
     Args:
         tar_path (Path): Path to the tar file
         target_dir (Path): Directory to extract to
-
-    Returns:
-        Path: Path to the extracted directory
 
     Raises:
         ValueError: If extraction fails
@@ -31,20 +31,22 @@ def unpack_archive(tar_path: Path, target_dir: Path) -> None:
 
 
 def _unpack_archive(tar_path: Path, target_dir: Path) -> None:
-    with tarfile.open(tar_path) as tar_file:
-        all_members = tar_file.getmembers()
-        root_folder = all_members[0]
-        prefix = f"{root_folder.name}/dist/"
+    prefix = f"{ARCHIVE_ROOT_DIR}/"
 
+    with tarfile.open(tar_path) as tar_file:
         members = []
-        for member in all_members:
-            if member.name.startswith(prefix):
-                m = tar_file.getmember(member.name)
-                m.name = member.name.removeprefix(prefix)
-                members.append(m)
+        for member in tar_file.getmembers():
+            if member.isfile() and member.name.startswith(prefix) and not _is_skipped(member.name):
+                member.name = member.name.removeprefix(prefix)
+                members.append(member)
 
         tar_file.extractall(
             path=target_dir,
             members=members,
             filter="data",
         )
+
+
+def _is_skipped(name: str) -> bool:
+    file_name = PurePosixPath(name).name
+    return any(fnmatchcase(file_name, pattern) for pattern in SKIPPED_FILE_PATTERNS)

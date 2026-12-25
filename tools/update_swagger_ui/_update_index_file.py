@@ -35,7 +35,7 @@ def update_index_file(index_file_path: Path) -> None:
         index_file_path (Path): Path to the index.html file
 
     Raises:
-        ValueError: If update fails
+        ValueError: If update fails, or the page is not the expected one
     """
     try:
         _update_index_file(index_file_path)
@@ -69,5 +69,10 @@ def _update_index_file(index_file_path: Path) -> None:
             content,
             flags=re.MULTILINE | re.DOTALL,
         )
+
+    if INDEX_JAVASCRIPT not in content:
+        # such a page would be shown, but with the specification from the example of Swagger UI
+        msg = "The script of index.html was not replaced, the page has an unexpected structure"
+        raise ValueError(msg)
 
     index_file_path.write_text(content)

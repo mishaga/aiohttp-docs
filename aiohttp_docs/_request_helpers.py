@@ -2,6 +2,7 @@
 
 import json
 from collections.abc import Collection, Mapping
+from enum import Enum
 from functools import cache
 from typing import Any, get_origin
 
@@ -10,6 +11,7 @@ from pydantic import BaseModel, RootModel, ValidationError
 from pydantic.fields import FieldInfo
 
 from ._annotation_helpers import flatten_annotation, has_json
+from ._constants import JSON_CONTENT_TYPE, JSON_CONTENT_TYPE_PREFIX, JSON_CONTENT_TYPE_SUFFIX
 from ._enums import HandlerArgument
 from ._exceptions import InvalidRequestError
 from ._parameter_helpers import get_field_names
@@ -35,9 +37,30 @@ async def parse_argument(
             case HandlerArgument.COOKIE:
                 return model_class.model_validate(dict(request.cookies))
             case HandlerArgument.BODY:
-                return model_class.model_validate_json(await request.read())
+                return model_class.model_validate_json(await read_json_body(request))
     except ValidationError as e:
         raise InvalidRequestError(argument=argument, validation_error=e, text=render_errors(e, argument)) from e
+
+
+async def read_json_body(request: web.Request, /) -> bytes:
+    """Read a body of the request.
+
+    Raises HTTPUnsupportedMediaType if the request has a body, and it is not declared as JSON.
+    A page of another site can make a browser send a body of a form (`text/plain`, etc.) or a body without
+    a type, together with cookies of a user. It can't send `application/json` without a permission (CORS),
+    so the bodies of other types are rejected, otherwise such a request would be handled (CSRF).
+    A request without a body is passed on, the validation reports it as an invalid one.
+    """
+    if request.can_read_body and not is_json_content_type(request.content_type):
+        raise web.HTTPUnsupportedMediaType(text=f"Content-Type of the request must be {JSON_CONTENT_TYPE}")
+    return await request.read()
+
+
+def is_json_content_type(content_type: str, /) -> bool:
+    """Check if the media type is JSON: `application/json` or the one with the `+json` suffix."""
+    return content_type == JSON_CONTENT_TYPE or (
+        content_type.startswith(JSON_CONTENT_TYPE_PREFIX) and content_type.endswith(JSON_CONTENT_TYPE_SUFFIX)
+    )
 
 
 def render_errors(
@@ -115,10 +138,13 @@ def is_collection_field(field_info: FieldInfo, /) -> bool:
 
 
 def is_collection_type(annotation: Any, /) -> bool:  # noqa: ANN401
-    """Check if the type is a collection, or a `RootModel` with a collection inside."""
+    """Check if the type is a collection, or a `RootModel` with a collection inside.
+
+    `Flag` has methods of a collection, but it is read from one value, as any other enum.
+    """
     origin = get_origin(annotation) or annotation
     if not isinstance(origin, type):
         return False
     if issubclass(origin, RootModel):
         return is_collection_field(origin.model_fields["root"])
-    return issubclass(origin, Collection) and not issubclass(origin, (str, bytes, bytearray, Mapping))
+    return issubclass(origin, Collection) and not issubclass(origin, (str, bytes, bytearray, Mapping, Enum))
