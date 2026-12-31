@@ -1,7 +1,7 @@
 [project]
 name = "aiohttp-docs"
 version = "1.0.0"
-description = "API documentation and view-controllers for aiohttp server based on Pydantic models"
+description = "OpenAPI 3.2 specification and Swagger UI for aiohttp servers, with typed views that validate requests by Pydantic models"
 readme = "README.md"
 requires-python = ">=3.13"
 license = "MIT AND Apache-2.0"
