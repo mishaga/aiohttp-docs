@@ -1,4 +1,5 @@
 from collections.abc import Iterable
+from typing import Any
 
 from pydantic import BaseModel
 from pydantic.json_schema import JsonSchemaMode, models_json_schema
@@ -56,7 +57,7 @@ class SchemaCollector:
             ref_template=f"{SCHEMA_REF_PREFIX}{{model}}",
             schema_generator=SchemaGenerator,
         )
-        self._definitions: dict[str, dict] = definitions.get("$defs", {})
+        self._definitions: dict[str, dict[str, Any]] = definitions.get("$defs", {})
 
         # Parameter models are described field by field, so the models themselves are not needed in components
         self.schemas = filter_reachable_schemas(
@@ -67,15 +68,15 @@ class SchemaCollector:
             definitions=self._definitions,
         )
 
-    def get_body_schema(self, model_class: type[BaseModel]) -> dict:
+    def get_body_schema(self, model_class: type[BaseModel]) -> dict[str, Any]:
         """Return a schema ($ref) of a request body model."""
         return self._model_schemas[model_class, "validation"]
 
-    def get_response_schema(self, model_class: type[BaseModel]) -> dict:
+    def get_response_schema(self, model_class: type[BaseModel]) -> dict[str, Any]:
         """Return a schema ($ref) of a response model."""
         return self._model_schemas[model_class, "serialization"]
 
-    def get_parameter_schema(self, model_class: type[BaseModel]) -> dict:
+    def get_parameter_schema(self, model_class: type[BaseModel]) -> dict[str, Any]:
         """Return a full schema of a parameter model, so individual field schemas can be extracted from it."""
         schema = self._model_schemas[model_class, "validation"]
         name = schema.get("$ref", "").removeprefix(SCHEMA_REF_PREFIX)

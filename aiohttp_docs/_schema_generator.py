@@ -1,4 +1,4 @@
-from pydantic.json_schema import GenerateJsonSchema, JsonSchemaValue
+from pydantic.json_schema import GenerateJsonSchema, JsonRef, JsonSchemaValue
 from pydantic_core import core_schema
 
 from ._constants import SCHEMA_REF_PREFIX
@@ -21,10 +21,10 @@ class SchemaGenerator(GenerateJsonSchema):
             del json_schema["default"]
         return json_schema
 
-    def get_schema_from_definitions(self, json_ref: str) -> JsonSchemaValue | None:  # type: ignore[override]
+    def get_schema_from_definitions(self, json_ref: JsonRef) -> JsonSchemaValue | None:
         """Return None for an unknown component, it is checked later, when all components are known."""
         try:
-            return super().get_schema_from_definitions(json_ref)  # type: ignore[arg-type]
+            return super().get_schema_from_definitions(json_ref)
         except KeyError:
             if json_ref.startswith(SCHEMA_REF_PREFIX):
                 return None

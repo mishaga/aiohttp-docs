@@ -1,5 +1,7 @@
 """Helpers for the Components Object."""
 
+from typing import Any
+
 from ._callback_helpers import get_callback_info
 from ._component_models import Components
 from ._content_helpers import get_request_body_object, get_response_object
@@ -39,7 +41,7 @@ def build_components(
     )
 
 
-def get_component_responses(components: Components, collector: SchemaCollector) -> dict[str, dict]:
+def get_component_responses(components: Components, collector: SchemaCollector) -> dict[str, dict[str, Any]]:
     """Return Response Objects by their names. A name is used as a description if there is no other one."""
     return {
         name: get_response_object(
@@ -51,7 +53,10 @@ def get_component_responses(components: Components, collector: SchemaCollector) 
     }
 
 
-def merge_schemas(generated: dict[str, dict], described: dict[str, dict]) -> dict[str, dict]:
+def merge_schemas(
+    generated: dict[str, dict[str, Any]],
+    described: dict[str, dict[str, Any]],
+) -> dict[str, dict[str, Any]]:
     """Raise ValueError if a schema described by a user would replace a generated one."""
     conflicts = sorted(generated.keys() & described.keys())
     if conflicts:

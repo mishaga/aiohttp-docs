@@ -1,5 +1,7 @@
 """Helpers which describe content of requests and responses."""
 
+from typing import Any
+
 from ._doc_models import RequestBody
 from ._inner_models import ResponseInfo
 from ._schema_collector import SchemaCollector
@@ -10,9 +12,9 @@ def get_response_object(
     *,
     default_description: str,
     collector: SchemaCollector,
-) -> dict:
+) -> dict[str, Any]:
     """Return a Response Object."""
-    response_object: dict = {
+    response_object: dict[str, Any] = {
         "description": default_description if response.description is None else response.description,
     }
 
@@ -33,9 +35,9 @@ def get_response_object(
     return response_object
 
 
-def get_request_body_object(body: RequestBody, collector: SchemaCollector) -> dict:
+def get_request_body_object(body: RequestBody, collector: SchemaCollector) -> dict[str, Any]:
     """Return a Request Body Object."""
-    body_object: dict = {
+    body_object: dict[str, Any] = {
         "required": body.get("required", True),
         "content": {
             "application/json": {

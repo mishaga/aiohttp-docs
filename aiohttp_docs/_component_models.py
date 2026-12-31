@@ -1,6 +1,6 @@
 """Reusable components described by a user."""
 
-from typing import Annotated
+from typing import Annotated, Any
 
 from pydantic import BaseModel, Field, StringConstraints
 
@@ -19,7 +19,7 @@ class Components(SpecBaseModel):
     Security schemes are passed to `setup_docs()` separately.
     """
 
-    schemas: dict[ComponentName, dict] = Field(default_factory=dict)
+    schemas: dict[ComponentName, dict[str, Any]] = Field(default_factory=dict)
     responses: dict[ComponentName, Response | type[BaseModel]] = Field(default_factory=dict)
     parameters: dict[ComponentName, Parameter] = Field(default_factory=dict)
     examples: dict[ComponentName, Example] = Field(default_factory=dict)

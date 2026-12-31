@@ -79,7 +79,7 @@ class Example(SpecBaseModel):
     @model_serializer(mode="wrap")
     def keep_null_value(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
         """Fields with None are not rendered, but `null` is a valid value of an example if it is set explicitly."""
-        data = handler(self)
+        data: dict[str, Any] = handler(self)
         if self.value is None and self.external_value is None and "value" in self.model_fields_set:
             data["value"] = None
         return data
@@ -92,7 +92,7 @@ class Parameter(SpecBaseModel):
     description: str | None = None
     deprecated: bool | None = None
     examples: dict[str, Example | Reference] | None = None
-    schema_: dict | None = Field(default=None, serialization_alias="schema")
+    schema_: dict[str, Any] | None = Field(default=None, serialization_alias="schema")
 
 
 class Header(SpecBaseModel):
@@ -100,7 +100,7 @@ class Header(SpecBaseModel):
     required: bool | None = None
     deprecated: bool | None = None
     examples: dict[str, Example | Reference] | None = None
-    schema_: dict | None = Field(default=None, serialization_alias="schema")
+    schema_: dict[str, Any] | None = Field(default=None, serialization_alias="schema")
 
 
 class Link(SpecBaseModel):
@@ -203,8 +203,8 @@ class Operation(SpecBaseModel):
     operation_id: str | None = Field(default=None, serialization_alias="operationId")
     deprecated: bool | None = None
     parameters: list[Parameter | Reference] | None = None
-    request_body: dict | Reference | None = Field(default=None, serialization_alias="requestBody")
-    responses: dict[str, dict | Reference] | None = None
+    request_body: dict[str, Any] | Reference | None = Field(default=None, serialization_alias="requestBody")
+    responses: dict[str, dict[str, Any] | Reference] | None = None
     callbacks: dict[str, dict[str, "PathItem"] | Reference] | None = None
     security: list[SecurityRequirement] | None = None
 
@@ -225,11 +225,11 @@ class PathItem(SpecBaseModel):
 class SpecComponents(SpecBaseModel):
     """Components as they appear in the specification, users describe them with `Components`."""
 
-    schemas: dict[str, dict] | None = None
-    responses: dict[str, dict] | None = None
+    schemas: dict[str, dict[str, Any]] | None = None
+    responses: dict[str, dict[str, Any]] | None = None
     parameters: dict[str, Parameter] | None = None
     examples: dict[str, Example] | None = None
-    request_bodies: dict[str, dict] | None = Field(default=None, serialization_alias="requestBodies")
+    request_bodies: dict[str, dict[str, Any]] | None = Field(default=None, serialization_alias="requestBodies")
     headers: dict[str, Header] | None = None
     links: dict[str, Link] | None = None
     callbacks: dict[str, dict[str, PathItem]] | None = None
