@@ -27,7 +27,7 @@ def get_field_names(model_class: type[BaseModel], field_name: str) -> list[str]:
     return names
 
 
-def get_parameter_name(field_name: str, field_info: FieldInfo, properties: dict[str, dict]) -> str | None:
+def get_parameter_name(field_name: str, field_info: FieldInfo, properties: dict[str, dict[str, Any]]) -> str | None:
     """Return the name by which the field is read from a request.
 
     Returns None if the field is excluded from the schema (e.g. with `SkipJsonSchema`).

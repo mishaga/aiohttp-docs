@@ -13,7 +13,8 @@ def get_handler_docs(handler: object) -> ApiEndpoint | None:
     """Return arguments of `@docs()`, or None if the handler is not decorated."""
     for item in unwrap_handler(handler):
         if hasattr(item, DOCS_ATTR_NAME):
-            return getattr(item, DOCS_ATTR_NAME)
+            docs: ApiEndpoint = getattr(item, DOCS_ATTR_NAME)
+            return docs
     return None
 
 

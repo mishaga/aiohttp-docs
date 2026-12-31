@@ -24,7 +24,10 @@ def find_schema_names(obj: Any) -> Generator[str]:  # noqa: ANN401
             yield from find_schema_names(item)
 
 
-def filter_reachable_schemas(roots: list[dict], definitions: dict[str, dict]) -> dict[str, dict]:
+def filter_reachable_schemas(
+    roots: list[dict[str, Any]],
+    definitions: dict[str, dict[str, Any]],
+) -> dict[str, dict[str, Any]]:
     """Return only definitions which are referenced (directly or not) from the root schemas."""
     reachable: set[str] = set()
     queue = list(find_schema_names(roots))

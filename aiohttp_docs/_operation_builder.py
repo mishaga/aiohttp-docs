@@ -1,6 +1,7 @@
 """Builds Operation Objects from documented routes, callbacks and webhooks."""
 
 from collections.abc import Collection, Iterable
+from typing import Any
 
 from pydantic import BaseModel
 
@@ -101,7 +102,7 @@ def extract_operation(
 def get_responses(
     response_infos: dict[int, ResponseInfo],
     collector: SchemaCollector,
-) -> dict[str, dict | Reference]:
+) -> dict[str, dict[str, Any] | Reference]:
     return {
         str(status_code): response.reference
         or get_response_object(

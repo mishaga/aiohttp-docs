@@ -14,7 +14,7 @@ def normalize_response(data: Response | type[BaseModel]) -> Response:
     """Wrap a bare model into a Response."""
     if inspect.isclass(data) and issubclass(data, BaseModel):
         return Response(model=data)
-    return data  # type: ignore[return-value]
+    return data
 
 
 def merge_responses(annotated: dict[int, ResponseInfo], documented: Responses) -> dict[int, ResponseInfo]:
